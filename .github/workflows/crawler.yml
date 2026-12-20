@@ -156,7 +156,7 @@ jobs:
           fi
           git config user.name "digest-bot"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/index.html
+          git add docs/
           if git diff --staged --quiet; then
             echo "Digest HTML unchanged."
           else
