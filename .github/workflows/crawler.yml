@@ -44,7 +44,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 jobs:
@@ -132,6 +132,7 @@ jobs:
           S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
           S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL }}
           S3_REGION: ${{ secrets.S3_REGION }}
+          DIGEST_PUBLIC_URL: ${{ vars.DIGEST_PUBLIC_URL }}
           GITHUB_ACTIONS: true
         run: uv run python -m trendradar
 
@@ -145,6 +146,24 @@ jobs:
       #   - CLOUDFLARE_PROJECT_NAME  Cloudflare Pages 项目名（需提前在 Dashboard 创建）
       # 配置教程详见 README「自动部署到 Cloudflare Pages」章节。
       # --------------------------------------------------------------------------------
+
+      - name: Publish mobile card digest (docs/index.html)
+        if: success()
+        run: |
+          if [ ! -f docs/index.html ]; then
+            echo "No docs/index.html generated, skipping publish."
+            exit 0
+          fi
+          git config user.name "digest-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/index.html
+          if git diff --staged --quiet; then
+            echo "Digest HTML unchanged."
+          else
+            git commit -m "chore(digest): update daily mobile card page"
+            git push
+          fi
+
       - name: Check Cloudflare config
         if: success()
         id: cf_check
