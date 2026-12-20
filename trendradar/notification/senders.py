@@ -1351,15 +1351,27 @@ def _safe_url(url: str) -> str:
     return u if (u.startswith("http://") or u.startswith("https://")) else ""
 
 
-def _digest_css() -> str:
-    """暖纸墨色 / 深炭墨色双主题零依赖 CSS 设计系统（WCAG AA 全达标）。"""
-    return """
+def _minify_css(css: str) -> str:
+    """安全压缩内联 CSS（去注释/换行/冗余空白），保持单文件 1 RTT 首屏加载。"""
+    import re as _re
+    out = _re.sub(r"/\*.*?\*/", "", css, flags=_re.S)
+    out = _re.sub(r"\s+", " ", out)
+    out = _re.sub(r"\s*([{};,])\s*", r"\1", out)
+    out = _re.sub(r":\s+", ":", out)
+    out = out.replace(";}", "}")
+    return out.strip()
+
+
+def _digest_css(page: str = "daily") -> str:
+    """暖纸墨色 / 深炭墨色双主题零依赖 CSS 设计系统，按页按需裁剪并压缩。"""
+    base = """
   :root {
     color-scheme: light dark;
     --bg: #F6F5F0;
     --surface: #FFFFFF;
     --surface-subtle: #EFEDE6;
     --surface-radar: #FBF4F0;
+    --surface-evergreen: #EFF2F0;
     --text: #1B1A17;
     --text-muted: #4E4B44;
     --text-dim: #6B675E;
@@ -1372,6 +1384,10 @@ def _digest_css() -> str:
     --radar: #A93F28;
     --radar-soft: #F5E5DF;
     --radar-border: #E8C5BA;
+    --evergreen: #365664;
+    --evergreen-soft: #E3EAED;
+    --evergreen-border: #C7D2D6;
+    --evergreen-pick-bg: #E6EDEE;
     --warn-text: #7D5414;
     --warn-bg: #F6EFE2;
     --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
@@ -1388,6 +1404,7 @@ def _digest_css() -> str:
       --surface: #1F1F1C;
       --surface-subtle: #272722;
       --surface-radar: #261C19;
+      --surface-evergreen: #1C2021;
       --text: #ECEAE3;
       --text-muted: #B6B2A6;
       --text-dim: #999488;
@@ -1400,10 +1417,289 @@ def _digest_css() -> str:
       --radar: #E2856E;
       --radar-soft: #3A2621;
       --radar-border: #59362D;
+      --evergreen: #90B7C8;
+      --evergreen-soft: #222E33;
+      --evergreen-border: #36454B;
+      --evergreen-pick-bg: #212B2F;
       --warn-text: #DFB56A;
       --warn-bg: #31291B;
     }
+  }"""
+    if page == "archive":
+        extra = """
+  .search-box {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    margin: 4px 0 20px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14.5px;
   }
+  .month-title {
+    margin: 22px 0 8px 2px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .arch-list {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    overflow: hidden;
+  }
+  .arch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    padding: 10px 14px;
+    text-decoration: none;
+    border-top: 1px solid var(--border);
+  }
+  .arch-row:first-child { border-top: none; }
+  .arch-row:active { background: var(--surface-subtle); }
+  .arch-main { min-width: 0; flex: 1; }
+  .arch-date {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+  .arch-kw {
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .arch-chev { color: var(--text-dim); font-size: 16px; flex: 0 0 auto; }
+"""
+    elif page == "evergreen":
+        extra = """
+  .search-box {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    margin: 6px 0 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14.5px;
+  }
+  .filter-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0 10px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .filter-strip::-webkit-scrollbar { display: none; }
+  .f-pill {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .f-pill.active {
+    background: var(--evergreen-soft);
+    border-color: var(--evergreen);
+    color: var(--evergreen);
+  }
+  .status-pills {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .eg-list { display: flex; flex-direction: column; gap: 10px; }
+  .eg-acc {
+    background: var(--surface-evergreen);
+    border: 1px solid var(--evergreen-border);
+    border-left: 3px solid var(--evergreen);
+    border-radius: var(--r-md);
+    overflow: hidden;
+  }
+  .eg-acc summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 14px 14px 14px 13px;
+    min-height: 60px;
+    display: block;
+  }
+  .eg-acc summary::-webkit-details-marker { display: none; }
+  .eg-acc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .eg-acc-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .eg-acc-sub {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+  .eg-acc-body {
+    padding: 0 14px 0 13px;
+    border-top: 1px dashed var(--evergreen-border);
+  }
+  .eg-acc[open] .chev { display: inline-block; transform: rotate(180deg); }
+"""
+    else:
+        extra = ""
+
+    evergreen_card_css = """
+  .eg-card {
+    background: var(--surface-evergreen);
+    border: 1px solid var(--evergreen-border);
+    border-left: 3px solid var(--evergreen);
+    border-radius: var(--r-md);
+    padding: 16px 15px 0 14px;
+    box-shadow: var(--shadow-card);
+    min-width: 0;
+  }
+  .eg-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: var(--r-xs);
+    background: var(--evergreen-soft);
+    color: var(--evergreen);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .eg-badge-ghost {
+    background: transparent;
+    border: 1px solid var(--evergreen-border);
+    color: var(--text-dim);
+  }
+  .eg-domain {
+    font-size: 12px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .eg-title {
+    margin: 0;
+    font-size: 16.5px;
+    line-height: 1.42;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .eg-opts {
+    margin-top: 12px;
+    border-top: 1px dashed var(--evergreen-border);
+  }
+  .eg-opt {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 0;
+    min-height: 44px;
+    text-decoration: none;
+    border-top: 1px solid var(--evergreen-border);
+    color: var(--text);
+  }
+  .eg-opt:first-child { border-top: none; }
+  a.eg-opt:active { opacity: .68; }
+  .eg-opt-main { min-width: 0; flex: 1; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+  .eg-opt-name { font-weight: 650; color: var(--text); margin-right: 6px; }
+  .eg-opt-verdict { color: var(--text-muted); }
+  .eg-opt-arrow { color: var(--evergreen); font-size: 13.5px; font-weight: 600; flex: 0 0 auto; padding-top: 2px; }
+  .eg-pick {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: var(--evergreen-pick-bg);
+    border-left: 2px solid var(--evergreen);
+    border-radius: 0 var(--r-xs) var(--r-xs) 0;
+  }
+  .eg-pick-head {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--evergreen);
+    margin-bottom: 3px;
+  }
+  .eg-pick p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.58;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .eg-meta-foot {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .eg-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: var(--r-xs);
+    border: 1px solid var(--evergreen-border);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .eg-note {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-dim);
+    overflow-wrap: anywhere;
+  }
+  .eg-actions {
+    display: flex;
+    align-items: stretch;
+    margin: 12px -15px 0 -14px;
+    border-top: 1px dashed var(--evergreen-border);
+  }
+  .eg-actions .action-open { color: var(--evergreen); }
+  .eg-actions .action-copy { border-left-color: var(--evergreen-border); }
+  .eg-acc .eg-actions { margin: 12px -14px 0 -13px; }
+""" if page in ("daily", "evergreen") else ""
+
+    raw = base + """
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body {
@@ -1941,63 +2237,6 @@ def _digest_css() -> str:
     font-variant-numeric: tabular-nums;
     line-height: 1.6;
   }
-  /* Archive page */
-  .search-box {
-    width: 100%;
-    min-height: 44px;
-    padding: 0 14px;
-    margin: 4px 0 20px;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--r-sm);
-    background: var(--surface);
-    color: var(--text);
-    font-family: inherit;
-    font-size: 14.5px;
-  }
-  .month-title {
-    margin: 22px 0 8px 2px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .arch-list {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    overflow: hidden;
-  }
-  .arch-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 56px;
-    padding: 10px 14px;
-    text-decoration: none;
-    border-top: 1px solid var(--border);
-  }
-  .arch-row:first-child { border-top: none; }
-  .arch-row:active { background: var(--surface-subtle); }
-  .arch-main { min-width: 0; flex: 1; }
-  .arch-date {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 14.5px;
-    font-weight: 650;
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
-  }
-  .arch-kw {
-    margin-top: 2px;
-    font-size: 12.5px;
-    color: var(--text-dim);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .arch-chev { color: var(--text-dim); font-size: 16px; flex: 0 0 auto; }
   @media (max-width: 375px) {
     .wrap {
       padding-left: max(12px, env(safe-area-inset-left));
@@ -2020,6 +2259,7 @@ def _digest_css() -> str:
     *, *::before, *::after { transition: none !important; animation: none !important; }
   }
 """
+    return _minify_css(raw + evergreen_card_css + extra)
 
 
 def _digest_js() -> str:
@@ -2027,7 +2267,7 @@ def _digest_js() -> str:
     return """
 (function(){
   function fallbackInput(btn, url){
-    var card = btn.closest('.card');
+    var card = btn.closest('.card, .eg-card, .eg-acc');
     if (!card) return;
     var box = card.querySelector('.copy-fallback');
     if (!box) return;
@@ -2154,6 +2394,290 @@ def _render_src_chip(source: str) -> str:
     )
 
 
+def _load_evergreen_topics() -> tuple[list[dict], list[dict]]:
+    """读取 config/evergreen.yaml，返回 (domains, items)。缺失或解析失败安全返回空列表。"""
+    from pathlib import Path
+    path = Path("config/evergreen.yaml")
+    if not path.exists():
+        return [], []
+    try:
+        import yaml
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        domains = [d for d in (data.get("domains") or []) if isinstance(d, dict) and d.get("id")]
+        items = [x for x in (data.get("items") or []) if isinstance(x, dict) and x.get("id") and x.get("title")]
+        return domains, items
+    except Exception as e:
+        print(f"[Evergreen] 读取题库失败（跳过科普卡）: {e}")
+        return [], []
+
+
+def _pick_evergreen_topic(
+    domains: list[dict],
+    items: list[dict],
+    state: dict,
+    date_slug: str,
+    weekday: int,
+    cooldown_days: int = 45,
+) -> Optional[dict]:
+    """按规则选出今日 1 题：priority:true 优先 FIFO → 当日星期最久未播 → 全局最久未播。"""
+    from datetime import datetime, timedelta
+    if not items:
+        return None
+    last_shown = state.get("last_shown") if isinstance(state.get("last_shown"), dict) else {}
+    priority_done = set(state.get("priority_done") or []) if isinstance(state.get("priority_done"), list) else set()
+    cutoff = (datetime.strptime(date_slug, "%Y-%m-%d") - timedelta(days=cooldown_days)).strftime("%Y-%m-%d")
+
+    def _is_cool(item: dict) -> bool:
+        d = last_shown.get(item["id"], "")
+        return bool(d and d >= cutoff and d != date_slug)
+
+    # 1. 「你来点题」优先队列（无视星期限制）
+    prio = [x for x in items if x.get("priority") and x["id"] not in priority_done]
+    if prio:
+        prio.sort(key=lambda x: int(x.get("issue_no") or 9999))
+        return prio[0]
+
+    # 若今日已经播过某一题（同日重跑），稳定返回同一题
+    for x in items:
+        if last_shown.get(x["id"]) == date_slug:
+            return x
+
+    # 2. 按当日星期匹配 domain，优先从未播过 > 最久未播
+    today_domain_ids = {d["id"] for d in domains if d.get("weekday") == weekday}
+    day_pool = [x for x in items if x.get("domain") in today_domain_ids and not _is_cool(x)]
+    if not day_pool:
+        day_pool = [x for x in items if x.get("domain") in today_domain_ids]
+    if not day_pool:
+        day_pool = [x for x in items if not _is_cool(x)] or list(items)
+
+    day_pool.sort(key=lambda x: (last_shown.get(x["id"], "0000-00-00"), int(x.get("issue_no") or 9999)))
+    return day_pool[0]
+
+
+def _save_evergreen_state(topic: dict, date_slug: str) -> None:
+    """仅在非 skip_push 且推送成功后写入 state/evergreen_state.json。"""
+    from pathlib import Path
+    path = Path("state/evergreen_state.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = _load_json_dict(path)
+    last_shown = state.get("last_shown") if isinstance(state.get("last_shown"), dict) else {}
+    last_shown[topic["id"]] = date_slug
+    priority_done = list(state.get("priority_done") or []) if isinstance(state.get("priority_done"), list) else []
+    if topic.get("priority") and topic["id"] not in priority_done:
+        priority_done.append(topic["id"])
+    state["last_shown"] = last_shown
+    state["priority_done"] = priority_done
+    path.write_text(json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8", newline="\n")
+
+
+def _render_evergreen_options(options: list[dict]) -> str:
+    rows: list[str] = []
+    for idx, opt in enumerate(options[:4], 1):
+        if not isinstance(opt, dict):
+            continue
+        name = (opt.get("name") or "").strip()
+        verdict = (opt.get("verdict") or "").strip()
+        url = _safe_url(opt.get("url", ""))
+        inner = (
+            f'<div class="eg-opt-main">'
+            f'<span class="eg-opt-name">{idx}. {_esc(name)}</span>'
+            f'<span class="eg-opt-verdict">{_esc(verdict)}</span>'
+            f'</div>'
+        )
+        if url:
+            rows.append(
+                f'<a class="eg-opt" href="{_esc(url)}" rel="noopener noreferrer">{inner}'
+                f'<span class="eg-opt-arrow" aria-hidden="true">↗</span></a>'
+            )
+        else:
+            rows.append(f'<div class="eg-opt">{inner}</div>')
+    return f'<div class="eg-opts">{"".join(rows)}</div>' if rows else ""
+
+
+def _render_evergreen_card(topic: dict, domain_label: str, total_count: int) -> str:
+    issue_no = int(topic.get("issue_no") or 0)
+    issue_txt = f"经典方案 #{issue_no:02d}" if issue_no > 0 else "经典方案"
+    prio_badge = '<span class="eg-badge">你来点题</span>' if topic.get("priority") else ""
+    opts_html = _render_evergreen_options(topic.get("options") or [])
+    lp = topic.get("lazy_pick") if isinstance(topic.get("lazy_pick"), dict) else {}
+    lp_name = (lp.get("name") or "").strip()
+    lp_reason = (lp.get("reason") or "").strip()
+    lp_url = _safe_url(lp.get("url", ""))
+    pick_html = (
+        f'<div class="eg-pick">'
+        f'  <div class="eg-pick-head">▍ 懒人首选 · {_esc(lp_name)}</div>'
+        f'  <p>{_esc(lp_reason)}</p>'
+        f'</div>'
+        if lp_name and lp_reason else ""
+    )
+    tags_html = "".join(f'<span class="eg-tag">{_esc(tg)}</span>' for tg in (topic.get("tags") or [])[:3])
+    note = (topic.get("verified_note") or "").strip()
+    note_html = f'<p class="eg-note">{_esc(note)}</p>' if note else ""
+    copy_btn = (
+        f'<button type="button" class="action-copy" data-label="复制首选链接" data-url="{_esc(lp_url)}" aria-live="polite">复制首选链接</button>'
+        if lp_url else ""
+    )
+    return (
+        f'<section id="evergreen" class="section">'
+        f'  <h2 class="section-title">经典方案 · 每日一题</h2>'
+        f'  <article class="eg-card">'
+        f'    <div class="card-meta">'
+        f'      <div class="chips"><span class="eg-badge">{_esc(issue_txt)}</span>{prio_badge}<span class="eg-domain">{_esc(domain_label)}</span></div>'
+        f'    </div>'
+        f'    <h3 class="eg-title">{_esc(topic.get("title", ""))}</h3>'
+        f'    {opts_html}'
+        f'    {pick_html}'
+        f'    <div class="eg-meta-foot">{tags_html}</div>'
+        f'    {note_html}'
+        f'    <div class="eg-actions">'
+        f'      <a class="action-open" href="./evergreen.html">全部科普库 ({total_count}) →</a>'
+        f'      {copy_btn}'
+        f'    </div>'
+        f'    <div class="copy-fallback"><input type="text" readonly aria-label="首选方案链接"><span>长按上方网址复制到浏览器打开</span></div>'
+        f'  </article>'
+        f'</section>'
+    )
+
+
+def _build_evergreen_html(domains: list[dict], items: list[dict], state: dict) -> str:
+    """构建纯静态全量科普方案库 docs/evergreen.html（全部可浏览 + 状态徽章 + 7 域筛选 + 搜索）。"""
+    domain_map = {d["id"]: d.get("label", d["id"]) for d in domains}
+    last_shown = state.get("last_shown") if isinstance(state.get("last_shown"), dict) else {}
+    priority_done = set(state.get("priority_done") or []) if isinstance(state.get("priority_done"), list) else set()
+
+    def _sort_key(x: dict):
+        iid = x["id"]
+        shown = last_shown.get(iid, "")
+        if x.get("priority") and iid not in priority_done:
+            return (0, 0, int(x.get("issue_no") or 9999))
+        if shown:
+            return (1, -int(shown.replace("-", "") or 0), int(x.get("issue_no") or 9999))
+        return (2, 0, int(x.get("issue_no") or 9999))
+
+    ordered = sorted(items, key=_sort_key)
+
+    domain_counts: dict[str, int] = {}
+    for x in items:
+        did = x.get("domain", "")
+        domain_counts[did] = domain_counts.get(did, 0) + 1
+
+    pill_btns = [f'<button type="button" class="f-pill active" data-domain="all">全部 {len(items)}</button>']
+    for d in domains:
+        did = d["id"]
+        pill_btns.append(f'<button type="button" class="f-pill" data-domain="{_esc(did)}">{_esc(d.get("label", did))} {domain_counts.get(did, 0)}</button>')
+
+    acc_blocks: list[str] = []
+    for topic in ordered:
+        iid = topic["id"]
+        did = topic.get("domain", "")
+        dlabel = domain_map.get(did, did)
+        issue_no = int(topic.get("issue_no") or 0)
+        shown = last_shown.get(iid, "")
+        is_prio_pending = bool(topic.get("priority") and iid not in priority_done)
+        status_key = "played" if shown else "pending"
+        if is_prio_pending:
+            badge_html = '<span class="eg-badge">你来点题</span>'
+        elif shown:
+            badge_html = f'<span class="eg-badge">已播 · {_esc(shown[5:])}</span>'
+        else:
+            badge_html = '<span class="eg-badge eg-badge-ghost">待轮播</span>'
+
+        lp = topic.get("lazy_pick") if isinstance(topic.get("lazy_pick"), dict) else {}
+        lp_name = (lp.get("name") or "").strip()
+        lp_reason = (lp.get("reason") or "").strip()
+        lp_url = _safe_url(lp.get("url", ""))
+        opts_html = _render_evergreen_options(topic.get("options") or [])
+        pick_html = (
+            f'<div class="eg-pick"><div class="eg-pick-head">▍ 懒人首选 · {_esc(lp_name)}</div><p>{_esc(lp_reason)}</p></div>'
+            if lp_name and lp_reason else ""
+        )
+        tags_html = "".join(f'<span class="eg-tag">{_esc(tg)}</span>' for tg in (topic.get("tags") or [])[:3])
+        note = (topic.get("verified_note") or "").strip()
+        note_html = f'<p class="eg-note">{_esc(note)}</p>' if note else ""
+        copy_html = (
+            f'<div class="eg-actions">'
+            f'  <a class="action-open" href="{_esc(lp_url)}" rel="noopener noreferrer">直达首选 · {_esc(_short_domain(lp_url))} ↗</a>'
+            f'  <button type="button" class="action-copy" data-label="复制链接" data-url="{_esc(lp_url)}" aria-live="polite">复制链接</button>'
+            f'</div>'
+            f'<div class="copy-fallback"><input type="text" readonly aria-label="首选方案链接"><span>长按上方网址复制到浏览器打开</span></div>'
+            if lp_url else ""
+        )
+        kws = " ".join(str(k) for k in (topic.get("keywords") or []))
+        opt_names = " ".join(str(o.get("name", "")) for o in (topic.get("options") or []) if isinstance(o, dict))
+        q_blob = f"{topic.get('title', '')} {dlabel} {lp_name} {kws} {opt_names}".lower()
+        sub_left = f"懒人首选：{lp_name}" if lp_name else dlabel
+
+        acc_blocks.append(
+            f'<details id="{_esc(iid)}" class="eg-acc" data-domain="{_esc(did)}" data-status="{status_key}" data-q="{_esc(q_blob)}">'
+            f'  <summary>'
+            f'    <div class="eg-acc-top"><span class="eg-domain">#{issue_no:02d} · {_esc(dlabel)}</span>{badge_html}</div>'
+            f'    <div class="eg-acc-title">{_esc(topic.get("title", ""))}</div>'
+            f'    <div class="eg-acc-sub"><span>{_esc(sub_left)}</span><span class="chev" aria-hidden="true">▾</span></div>'
+            f'  </summary>'
+            f'  <div class="eg-acc-body">{opts_html}{pick_html}<div class="eg-meta-foot">{tags_html}</div>{note_html}{copy_html}</div>'
+            f'</details>'
+        )
+
+    lib_js = """
+(function(){
+  var qInp=document.getElementById('eg-search'),curD='all',curS='all';
+  function apply(){
+    var q=(qInp&&qInp.value||'').trim().toLowerCase();
+    document.querySelectorAll('.eg-acc').forEach(function(el){
+      var okD=curD==='all'||el.getAttribute('data-domain')===curD;
+      var okS=curS==='all'||el.getAttribute('data-status')===curS;
+      var okQ=!q||(el.getAttribute('data-q')||'').indexOf(q)!==-1;
+      el.style.display=(okD&&okS&&okQ)?'':'none';
+    });
+  }
+  if(qInp)qInp.addEventListener('input',apply);
+  document.querySelectorAll('[data-domain].f-pill').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('[data-domain].f-pill').forEach(function(x){x.classList.remove('active');});
+      b.classList.add('active');curD=b.getAttribute('data-domain')||'all';apply();
+    });
+  });
+  document.querySelectorAll('[data-status].f-pill').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('[data-status].f-pill').forEach(function(x){x.classList.remove('active');});
+      b.classList.add('active');curS=b.getAttribute('data-status')||'all';apply();
+    });
+  });
+})();
+"""
+    return f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F6F5F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
+<title>经典方案库 · 今日技术</title>
+<style>{_digest_css("evergreen")}</style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="masthead">
+      <h1 class="masthead-title">经典方案库<span class="masthead-issue">共 {len(items)} 题</span></h1>
+      <a class="archive-btn" href="./index.html">回今天 →</a>
+    </header>
+    <input id="eg-search" class="search-box" type="search" placeholder="搜索痛点、工具名，如 NAS / 免费 / Docker…" aria-label="搜索经典方案">
+    <div class="filter-strip" role="tablist" aria-label="领域筛选">{"".join(pill_btns)}</div>
+    <div class="status-pills" aria-label="播报状态筛选">
+      <button type="button" class="f-pill active" data-status="all">全部</button>
+      <button type="button" class="f-pill" data-status="played">已播</button>
+      <button type="button" class="f-pill" data-status="pending">待轮播</button>
+    </div>
+    <div class="eg-list">{"".join(acc_blocks)}</div>
+    <footer>纯静态方案库 · 全部可直接查阅 · 2026-12 逐项联网核实</footer>
+  </main>
+  <script>{_digest_js()}{lib_js}</script>
+</body>
+</html>
+"""
+
+
 def _build_digest_html(
     *,
     title: str,
@@ -2169,6 +2693,9 @@ def _build_digest_html(
     fault_message: str = "",
     prev_slug: str = "",
     next_slug: str = "",
+    evergreen_topic: Optional[dict] = None,
+    evergreen_domain_label: str = "",
+    evergreen_total: int = 0,
 ) -> str:
     """渲染零外部依赖、暖纸/深炭双主题的移动端独立技术日报 HTML。"""
     n_radar = len(radar)
@@ -2176,19 +2703,20 @@ def _build_digest_html(
     n_total = n_radar + n_picks
 
     # 顶栏状态条
+    eg_tail = " · 附 1 题常青" if (evergreen_topic and not fault_message) else ""
     if fault_message:
         status_html = '<span class="radar-dot" aria-hidden="true"></span><span>今日抓取或筛选异常</span>'
     elif n_total == 0:
-        status_html = '<span>今日无新玩具 · 没漏大事</span>'
+        status_html = f'<span>今日无新玩具 · 没漏大事{eg_tail}</span>'
     else:
         read_min = "约 2 分钟" if (n_total >= 4 or n_radar > 0) else "约 90 秒"
         if n_radar > 0:
             status_html = (
                 f'<span class="radar-dot" aria-hidden="true"></span>'
-                f'<span>{n_radar} 条重大 · {n_picks} 个好玩 · {read_min}</span>'
+                f'<span>{n_radar} 条重大 · {n_picks} 个好玩 · {read_min}{eg_tail}</span>'
             )
         else:
-            status_html = f'<span>{n_picks} 个好玩/能用 · 今日无大事 · {read_min}</span>'
+            status_html = f'<span>{n_picks} 个好玩/能用 · 今日无大事 · {read_min}{eg_tail}</span>'
 
     # 主内容区
     sections: list[str] = []
@@ -2332,6 +2860,10 @@ def _build_digest_html(
                 f'</div>'
             )
 
+        # Tier 3：经典方案 · 每日一题（静默日照常出现）
+        if evergreen_topic:
+            sections.append(_render_evergreen_card(evergreen_topic, evergreen_domain_label, evergreen_total))
+
     # 底部 48px 三栏翻页栏
     prev_cell = (
         f'<a href="./{_esc(prev_slug)}.html">← {_esc(prev_slug[5:])}</a>'
@@ -2363,7 +2895,7 @@ def _build_digest_html(
 <meta name="theme-color" content="#F6F5F0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
 <title>{_esc(title)}</title>
-<style>{_digest_css()}</style>
+<style>{_digest_css("daily")}</style>
 </head>
 <body>
   <main class="wrap">
@@ -2455,7 +2987,7 @@ def _build_archive_html(dates_desc: list[str], archive_meta: dict) -> str:
 <meta name="theme-color" content="#F6F5F0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
 <title>往期归档 · 今日技术</title>
-<style>{_digest_css()}</style>
+<style>{_digest_css("archive")}</style>
 </head>
 <body>
   <main class="wrap">
@@ -2477,7 +3009,7 @@ def _build_digest_bundle(
     rss_items: Optional[list],
     ai_analysis: Any,
     report_data: Optional[Dict] = None,
-) -> tuple[str, str, str, list[str]]:
+) -> tuple[str, str, str, list[str], Optional[dict]]:
     """生成独立手机卡片网页（docs/index.html + YYYY-MM-DD.html + archive.html）及极简微信推送。"""
     import os
     import re as _re
@@ -2527,6 +3059,19 @@ def _build_digest_bundle(
     source_failed = int((report_data or {}).get("rss_source_failed") or 0)
     source_total = int((report_data or {}).get("rss_source_total") or 0)
 
+    # 读取常青题库并选出今日 1 题（不影响现有 RSS / AI 主流程）
+    from pathlib import Path as _Path
+    eg_domains, eg_items = _load_evergreen_topics()
+    eg_state = _load_json_dict(_Path("state/evergreen_state.json"))
+    eg_domain_map = {d["id"]: d.get("label", d["id"]) for d in eg_domains}
+    eg_topic = _pick_evergreen_topic(eg_domains, eg_items, eg_state, date_slug, now.weekday())
+    eg_domain_label = eg_domain_map.get(eg_topic.get("domain", ""), "") if eg_topic else ""
+    eg_line = ""
+    if eg_topic:
+        eg_no = int(eg_topic.get("issue_no") or 0)
+        prefix = f"📌 **你来点题 #{eg_no:02d}**：" if eg_topic.get("priority") else "📌 **今日一题**："
+        eg_line = f"{prefix}[{eg_topic.get('title', '')}]"
+
     # 决定微信推送标题与预览文案
     base_url = (
         os.environ.get("DIGEST_PUBLIC_URL", "").strip()
@@ -2547,15 +3092,26 @@ def _build_digest_bundle(
         ]
     elif not radar and not picks and not more:
         push_title = f"今日静默 · {date_short}｜脚本正常无新玩具"
-        short_summary = "今天没淘到值得折腾的新东西，没漏大事"
-        desp_lines = [
-            f"[**→ 打开今日页面 / 翻往期**]({public_url})",
-            "",
-            "今天没淘到值得折腾的新东西，脚本正常运行、没漏重大发布。",
-            "",
-            "---",
-            f"备用直链：\n{public_url}",
-        ]
+        if eg_topic:
+            short_summary = f"今日静默｜常青一题：{(eg_topic.get('title') or '')[:20]}"
+            desp_lines = [
+                f"[**→ 打开今日页面 / 翻往期**]({public_url})",
+                "",
+                f"今天没新玩具、没漏大事；顺手留了 1 题常青方案 → [{eg_topic.get('title', '')}]({public_url}#evergreen)",
+                "",
+                "---",
+                f"备用直链：\n{public_url}",
+            ]
+        else:
+            short_summary = "今天没淘到值得折腾的新东西，没漏大事"
+            desp_lines = [
+                f"[**→ 打开今日页面 / 翻往期**]({public_url})",
+                "",
+                "今天没淘到值得折腾的新东西，脚本正常运行、没漏重大发布。",
+                "",
+                "---",
+                f"备用直链：\n{public_url}",
+            ]
     else:
         kw_text = " / ".join(keywords[:3]) if keywords else " / ".join(
             x.get("title", "")[:8] for x in (radar + picks)[:3] if x.get("title")
@@ -2593,6 +3149,9 @@ def _build_digest_bundle(
             for item in picks[:5]:
                 desp_lines.append(f"- {(item.get('title') or '').strip()}")
             desp_lines.append("")
+        if eg_line:
+            desp_lines.append(f"{eg_line}({public_url}#evergreen)")
+            desp_lines.append("")
         desp_lines.extend([
             "---",
             "备用直链（如上方按钮点不开可长按复制）：",
@@ -2613,9 +3172,12 @@ def _build_digest_bundle(
         fault_message=fault_message,
         prev_slug=prev_slug,
         next_slug=next_slug,
+        evergreen_topic=eg_topic,
+        evergreen_domain_label=eg_domain_label,
+        evergreen_total=len(eg_items),
     )
-    (docs_dir / "index.html").write_text(html_doc, encoding="utf-8")
-    (docs_dir / f"{date_slug}.html").write_text(html_doc, encoding="utf-8")
+    (docs_dir / "index.html").write_text(html_doc, encoding="utf-8", newline="\n")
+    (docs_dir / f"{date_slug}.html").write_text(html_doc, encoding="utf-8", newline="\n")
 
     # 轻量归档索引（state/archive_meta.json + docs/archive.html）
     meta_path = Path("state/archive_meta.json")
@@ -2627,16 +3189,21 @@ def _build_digest_bundle(
         "keywords": keywords[:3],
         "count": len(radar) + len(picks),
     }
-    meta_path.write_text(json.dumps(archive_meta, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
+    meta_path.write_text(json.dumps(archive_meta, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8", newline="\n")
     archive_html = _build_archive_html(list(reversed(existing_dates)), archive_meta)
-    (docs_dir / "archive.html").write_text(archive_html, encoding="utf-8")
+    (docs_dir / "archive.html").write_text(archive_html, encoding="utf-8", newline="\n")
+
+    # 独立常青科普方案库（docs/evergreen.html）
+    if eg_items:
+        eg_html = _build_evergreen_html(eg_domains, eg_items, eg_state)
+        (docs_dir / "evergreen.html").write_text(eg_html, encoding="utf-8", newline="\n")
 
     delivered_urls = [
         _safe_url(item.get("url", ""))
         for item in (radar + picks + more)
         if _safe_url(item.get("url", ""))
     ]
-    return push_title, "\n".join(desp_lines).strip(), short_summary[:64], delivered_urls
+    return push_title, "\n".join(desp_lines).strip(), short_summary[:64], delivered_urls, eg_topic
 
 
 def send_to_generic_webhook(
@@ -2675,14 +3242,14 @@ def send_to_generic_webhook(
     log_prefix = f"通用Webhook{account_label}" if account_label else "通用Webhook"
 
     # 先生成网页与归档，再决定是否跳过推送（保证 skip_push 预览照常产出网页）
-    digest_title, clean_md, short_summary, delivered_urls = _build_digest_bundle(
+    digest_title, clean_md, short_summary, delivered_urls, eg_topic = _build_digest_bundle(
         rss_items, ai_analysis, report_data=report_data
     )
     report_type = digest_title
 
     skip_push = os.environ.get("SKIP_PUSH", "").strip().lower() in ("1", "true", "yes")
     if skip_push:
-        print(f"{log_prefix}已开启 SKIP_PUSH=true：已生成网页与归档，跳过微信推送与 seen_urls 记录 [{report_type}]")
+        print(f"{log_prefix}已开启 SKIP_PUSH=true：已生成网页与科普库，跳过微信推送与状态记录 [{report_type}]")
         return True
 
     batches = [clean_md]
@@ -2744,11 +3311,13 @@ def send_to_generic_webhook(
             print(f"{log_prefix}第 {i}/{len(batches)} 批次发送出错 [{report_type}]：{e}")
             return False
 
-    # 仅在非 skip_push 且推送确认成功后持久化已推送 URL
+    # 仅在非 skip_push 且推送确认成功后持久化已推送 URL 与科普题库游标
+    from datetime import datetime, timezone, timedelta
+    date_slug = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
     if delivered_urls:
-        from datetime import datetime, timezone, timedelta
-        date_slug = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
         _save_seen_urls(delivered_urls, date_slug)
+    if eg_topic:
+        _save_evergreen_state(eg_topic, date_slug)
 
     print(f"{log_prefix}所有 {len(batches)} 批次发送完成 [{report_type}]")
     return True

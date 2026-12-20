@@ -1,0 +1,758 @@
+# ═══════════════════════════════════════════════════════════════
+#                Tech Daily Digest · 经典方案常青题库
+# ═══════════════════════════════════════════════════════════════
+# 全部 28 期内容均已于 2026-12 联网核实（零 AI 编造、零额外 token）。
+# 想「你来点题」？往 items 最前面追加一条并设 priority: true，次日早报优先出题！
+
+domains:
+  - id: ai-workflow
+    label: "AI 工作流"
+    weekday: 0    # 周一
+  - id: free-cloud
+    label: "免费云与自动化"
+    weekday: 1    # 周二
+  - id: network-sec
+    label: "网络与防身"
+    weekday: 2    # 周三
+  - id: media-data
+    label: "影音与数据"
+    weekday: 3    # 周四
+  - id: info-pkm
+    label: "信息与知识库"
+    weekday: 4    # 周五
+  - id: daily-tips
+    label: "电脑手机技巧"
+    weekday: 5    # 周六
+  - id: pitfalls-pick
+    label: "省钱避坑"
+    weekday: 6    # 周日
+
+items:
+  # ──────────────── 周一 · AI 工作流（4 期） ────────────────
+  - id: local-llm
+    issue_no: 1
+    domain: ai-workflow
+    title: "本地运行开源大模型，主流方案怎么选？"
+    priority: false
+    options:
+      - name: "LM Studio"
+        verdict: "图形界面开箱即用，个人与商用免费（闭源，内置 llama.cpp/MLX）"
+        url: "https://lmstudio.ai"
+      - name: "Ollama"
+        verdict: "MIT 开源、命令行和 API 最省心；本地免费（云端可选付费）"
+        url: "https://ollama.com"
+      - name: "llama.cpp"
+        verdict: "底层 MIT 推理引擎，极致轻量跨平台，适合折腾量化参数"
+        url: "https://github.com/ggml-org/llama.cpp"
+      - name: "vLLM"
+        verdict: "Apache-2.0 高吞吐服务引擎，面向多卡/高并发部署"
+        url: "https://github.com/vllm-project/vllm"
+    lazy_pick:
+      name: "LM Studio"
+      reason: "桌面新手直接点点鼠标就能跑；想给脚本或 Agent 接本地 API 选 Ollama，Mac 统一内存也可搭配 MLX。"
+      url: "https://lmstudio.ai"
+    tags: ["低门槛", "10 分钟", "本地免费"]
+    verified_note: "核实于 2026-12：Ollama 新增可选云订阅但本地免费；LM Studio 已取消商用限制；llama.cpp 仓库已迁至 ggml-org。"
+    keywords: ["本地模型", "Ollama", "LM Studio", "MLX", "量化"]
+
+  - id: ai-coding-tools
+    issue_no: 2
+    domain: ai-workflow
+    title: "AI 编程工具 2026 洗牌后怎么选？"
+    priority: false
+    options:
+      - name: "OpenCode"
+        verdict: "MIT 开源终端 Agent，自带每日轮换免费模型且支持 BYOK"
+        url: "https://github.com/anomalyco/opencode"
+      - name: "Claude Code"
+        verdict: "工程执行力强；无免费层，需 Pro/Max 或 API 计费"
+        url: "https://github.com/anthropics/claude-code"
+      - name: "Grok Build（原 Cursor）"
+        verdict: "Hobby 仅含基础模型，付费 $8–$200/月（主流模型另按 API 计）"
+        url: "https://grok.com"
+      - name: "Devin Desktop（原 Windsurf）"
+        verdict: "免费档含补全与轻量额度；Pro $20/月按配额刷新"
+        url: "https://devin.ai"
+    lazy_pick:
+      name: "OpenCode"
+      reason: "想零成本或自带 Key 体验终端 Agent 先上 OpenCode；预算充足追求复杂工程能力再上 Claude Code。"
+      url: "https://github.com/anomalyco/opencode"
+    tags: ["低-中门槛", "终端/IDE", "可白嫖"]
+    verified_note: "核实于 2026-12：Cursor 已更名 Grok Build、Windsurf 更名 Devin Desktop、Cline 并入 Replit、Gemini CLI 个人免费层迁往 agy。"
+    keywords: ["AI编程", "OpenCode", "Claude Code", "Cursor", "Windsurf"]
+
+  - id: mcp-and-skills
+    issue_no: 3
+    domain: ai-workflow
+    title: "MCP 和 Agent Skills 到底是啥，怎么用最香？"
+    priority: false
+    options:
+      - name: "MCP 协议标准"
+        verdict: "已归入 Linux 基金会的开放标准，统一 AI 调外部工具的接口"
+        url: "https://modelcontextprotocol.io"
+      - name: "Official MCP Servers"
+        verdict: "现成开源实现：Filesystem、GitHub、Playwright 等即插即用"
+        url: "https://github.com/modelcontextprotocol/servers"
+      - name: "Agent Skills 规范"
+        verdict: "靠 SKILL.md 按需加载流程与脚本，减少上下文 Token 浪费"
+        url: "https://agentskills.io"
+      - name: "Anthropic Skills 示例"
+        verdict: "官方技能模板仓库，可与 MCP 工具链打包组合"
+        url: "https://github.com/anthropics/skills"
+    lazy_pick:
+      name: "Official MCP Servers"
+      reason: "先接 1–2 个只读高频工具（文件系统/GitHub/文档检索），再把重复提示词封装成 SKILL.md 按需加载。"
+      url: "https://github.com/modelcontextprotocol/servers"
+    tags: ["中门槛", "工作流", "开源标准"]
+    verified_note: "核实于 2026-12：写库/Notion/Slack 类 MCP 务必限制只读权限，避免 AI 误操作或一次塞爆上下文。"
+    keywords: ["MCP", "Skills", "Agent", "工具调用"]
+
+  - id: cheap-llm-api
+    issue_no: 4
+    domain: ai-workflow
+    title: "免费或超低价调用大模型 API 的成熟姿势"
+    priority: false
+    options:
+      - name: "Google AI Studio"
+        verdict: "轻量/中端 Gemini 有免费额度（限 RPM/TPM），旗舰推理不免费"
+        url: "https://aistudio.google.com"
+      - name: "DeepSeek API"
+        verdict: "极低价主力，支持 Prompt 缓存降价与峰谷分时定价"
+        url: "https://platform.deepseek.com"
+      - name: "OpenRouter Free"
+        verdict: "多模型聚合路由，有带限速免费模型池，方便做备用回退"
+        url: "https://openrouter.ai/free"
+      - name: "SiliconFlow"
+        verdict: "国内直连，实名送体验金且常驻开源小模型免费调用"
+        url: "https://siliconflow.com"
+    lazy_pick:
+      name: "Google AI Studio"
+      reason: "个人自动化日报/摘要先薅 AI Studio 轻量免费层；追求国内稳定低价主力上 DeepSeek 官方。"
+      url: "https://aistudio.google.com"
+    tags: ["低门槛", "5 分钟", "省钱神器"]
+    verified_note: "核实于 2026-12：AI Studio 免费层数据可能用于训练；Groq 免费额度共享且极易触发 429，不适合并发任务。"
+    keywords: ["API", "免费额度", "Gemini", "DeepSeek", "OpenRouter"]
+
+  # ──────────────── 周二 · 免费云与自动化（4 期） ────────────────
+  - id: mobile-push
+    issue_no: 5
+    domain: free-cloud
+    title: "个人手机消息推送（微信/iOS/安卓）怎么选？"
+    priority: false
+    options:
+      - name: "Bark"
+        verdict: "iOS 开源免费 APNs 推送，不限条数，支持自建"
+        url: "https://github.com/Finb/Bark"
+      - name: "ntfy"
+        verdict: "开源跨端（iOS/Android/Web），公共站有限流，自建无限制"
+        url: "https://github.com/binwiederhier/ntfy"
+      - name: "PushPlus"
+        verdict: "实名后微信免费 200 次/日；免费通道仅显标题且限频"
+        url: "https://www.pushplus.plus"
+      - name: "企业微信 / Server酱"
+        verdict: "企微自建应用免费高额；Server酱免费 5 条/日（消息留 1 天）"
+        url: "https://work.weixin.qq.com"
+    lazy_pick:
+      name: "Bark"
+      reason: "iPhone 直接无脑 Bark；坚持走个人微信且想高频免费提醒，就花半小时搭企业微信自建应用。"
+      url: "https://github.com/Finb/Bark"
+    tags: ["低门槛", "10 分钟", "开源免费"]
+    verified_note: "核实于 2026-12：PushPlus 未实名无法调用；用 ntfy 公共站时主题名要起随机长串，防被他人订阅。"
+    keywords: ["推送", "Server酱", "Bark", "PushPlus", "ntfy", "微信"]
+
+  - id: free-hosting
+    issue_no: 6
+    domain: free-cloud
+    title: "免费托管静态站与轻量全栈，该选哪个？"
+    priority: false
+    options:
+      - name: "Cloudflare Pages"
+        verdict: "静态带宽不限、500 次构建/月，含 Workers 10 万请求/日"
+        url: "https://developers.cloudflare.com/pages/"
+      - name: "Tencent EdgeOne Pages"
+        verdict: "免费额度慷慨，绑备案域名后国内直连节点最快"
+        url: "https://pages.edgeone.ai"
+      - name: "Vercel (Hobby)"
+        verdict: "100 GB 带宽/月，Next.js 体验最佳，严限非商业用途"
+        url: "https://vercel.com"
+      - name: "GitHub Pages"
+        verdict: "纯静态零配置托管，1 GB 存储/100 GB 软限，适合开源文档"
+        url: "https://docs.github.com/pages"
+    lazy_pick:
+      name: "Cloudflare Pages"
+      reason: "无备案且搭配 Git 自动部署首选 CF Pages；有已备案域名追求国内秒开首选 EdgeOne Pages。"
+      url: "https://developers.cloudflare.com/pages/"
+    tags: ["低门槛", "10 分钟", "免费额度够用"]
+    verified_note: "核实于 2026-12：EdgeOne 默认子域名国内有时效与微信拦截风险；CF/Vercel/GH Pages 免费国内直连易抖动。"
+    keywords: ["静态托管", "Cloudflare", "EdgeOne", "Vercel", "GitHub Pages"]
+
+  - id: free-db-storage
+    issue_no: 7
+    domain: free-cloud
+    title: "免费数据库与对象存储「白嫖地图」"
+    priority: false
+    options:
+      - name: "Cloudflare R2"
+        verdict: "10 GB 对象存储免费且零出站流量费，S3 协议兼容"
+        url: "https://developers.cloudflare.com/r2/"
+      - name: "Cloudflare D1"
+        verdict: "边缘 SQLite，免费 5 GB / 日读 500 万行、日写 10 万行"
+        url: "https://developers.cloudflare.com/d1/"
+      - name: "Supabase"
+        verdict: "免费 2 个 Postgres+Auth 全栈项目（各 500 MB 库 / 5 万 MAU）"
+        url: "https://supabase.com"
+      - name: "Neon"
+        verdict: "无服务器 Postgres，最多 100 项目 / 总 20 GB，5 分钟缩容不永久停"
+        url: "https://neon.com"
+    lazy_pick:
+      name: "Cloudflare R2"
+      reason: "存图/备份首选免流量费的 R2；全栈小工具要登录+数据库上 Supabase，怕闲置暂停选 Neon，Redis 可配 Upstash。"
+      url: "https://developers.cloudflare.com/r2/"
+    tags: ["中门槛", "零成本", "S3/SQL"]
+    verified_note: "核实于 2026-12：Supabase 免费版闲置 1 周暂停；D1 超配额会硬报错至 UTC 0 点；R2 2027 付费用量略涨但免费额不变。"
+    keywords: ["数据库", "R2", "D1", "Supabase", "Neon", "Upstash"]
+
+  - id: personal-automation
+    issue_no: 8
+    domain: free-cloud
+    title: "个人自动化与定时任务（零服务器 / 自建）"
+    priority: false
+    options:
+      - name: "GitHub Actions"
+        verdict: "公开库免费不限时、私有库 2,000 分钟/月，跑脚本爬虫最稳"
+        url: "https://github.com/features/actions"
+      - name: "CF Workers Cron"
+        verdict: "零服务器毫秒触发（免费 5 个 Trigger / 账号，限 10ms CPU）"
+        url: "https://developers.cloudflare.com/workers/"
+      - name: "n8n（自建社区版）"
+        verdict: "可视化 API 编排神器，免费无限执行（SUL 协议）"
+        url: "https://github.com/n8n-io/n8n"
+      - name: "Dify（自建社区版）"
+        verdict: "AI/RAG 工作流可视化编排平台，需自备 Docker 环境"
+        url: "https://github.com/langgenius/dify"
+    lazy_pick:
+      name: "GitHub Actions"
+      reason: "轻脚本和本早报一样放 GitHub Actions 零运维；需要拖拖拽拽串几十个 API 再上自建 n8n。"
+      url: "https://github.com/features/actions"
+    tags: ["中门槛", "自动化", "免费额度够用"]
+    verified_note: "核实于 2026-12：Actions 公开库 60 天无提交会自动停 cron；n8n 与 Dify 均禁止打包成多租户 SaaS 转卖。"
+    keywords: ["自动化", "定时任务", "GitHub Actions", "n8n", "Dify", "Cron"]
+
+  # ──────────────── 周三 · 网络与防身（4 期） ────────────────
+  - id: home-remote-access
+    issue_no: 9
+    domain: network-sec
+    title: "没有公网 IP，外面怎么安全访问家里设备？"
+    priority: false
+    options:
+      - name: "Tailscale"
+        verdict: "Personal 免费 6 用户/不限设备，点对点组网几乎零配置"
+        url: "https://github.com/tailscale/tailscale"
+      - name: "ZeroTier"
+        verdict: "虚拟局域网，免费最多 25 节点（核心 MPL-2.0）"
+        url: "https://github.com/zerotier/ZeroTierOne"
+      - name: "Cloudflare Tunnel"
+        verdict: "免开端口走自有域名，访问端无需装客户端"
+        url: "https://github.com/cloudflare/cloudflared"
+      - name: "FRP"
+        verdict: "Apache-2.0 开源老牌穿透，配台便宜 VPS 速度最可控"
+        url: "https://github.com/fatedier/frp"
+    lazy_pick:
+      name: "Tailscale"
+      reason: "自己连家里电脑/NAS 直接上 Tailscale；要纯网页域名给别人打开就走 CF Tunnel，大流量则配 VPS + FRP。"
+      url: "https://github.com/tailscale/tailscale"
+    tags: ["低-中门槛", "10 分钟", "免公网"]
+    verified_note: "核实于 2026-12：Tailscale 控制面闭源，国内直连失败走官方 DERP 可能慢；CF Tunnel 免费版大流量直出视频有合规风险。"
+    keywords: ["内网穿透", "Tailscale", "ZeroTier", "FRP", "NAS", "免公网"]
+
+  - id: home-adblock-dns
+    issue_no: 10
+    domain: network-sec
+    title: "全家设备去广告与 DNS 分流怎么做？"
+    priority: false
+    options:
+      - name: "AdGuard Home"
+        verdict: "GPL-3.0 全免费自建，内置加密 DNS 与规则管理最省心"
+        url: "https://github.com/AdguardTeam/AdGuardHome"
+      - name: "Pi-hole"
+        verdict: "老牌开源免费本地 DNS 拦截，老设备/树莓派友好"
+        url: "https://github.com/pi-hole/pi-hole"
+      - name: "NextDNS"
+        verdict: "云端免硬件（免费 30 万次查询/月，约 $20/年不限）"
+        url: "https://nextdns.io"
+      - name: "Control D"
+        verdict: "商业云 DNS（免费仅固定 IP 无面板，完整版约 $3–$6/月）"
+        url: "https://controld.com"
+    lazy_pick:
+      name: "AdGuard Home"
+      reason: "有软路由或 NAS 直接 Docker 跑 AdGuard Home；没有常开硬件又想手机外出也生效选 NextDNS 免费版。"
+      url: "https://github.com/AdguardTeam/AdGuardHome"
+    tags: ["中门槛", "Docker", "去广告"]
+    verified_note: "核实于 2026-12：NextDNS 超 30 万次/月会停止过滤（不断网）；DNS 层无法拦同域名视频贴片与 App 缓存开屏广告。"
+    keywords: ["去广告", "DNS", "AdGuard Home", "Pi-hole", "NextDNS"]
+
+  - id: password-managers
+    issue_no: 11
+    domain: network-sec
+    title: "跨平台密码管理器选型（告别所有网站同一密码）"
+    priority: false
+    options:
+      - name: "Bitwarden"
+        verdict: "开源零知识，免费版不限设备与密码条数，支持通行密钥"
+        url: "https://github.com/bitwarden/clients"
+      - name: "Vaultwarden"
+        verdict: "AGPL-3.0 轻量 Rust 自建后端，完整兼容 Bitwarden 客户端"
+        url: "https://github.com/dani-garcia/vaultwarden"
+      - name: "1Password"
+        verdict: "体验打磨顶级；无免费档，个人约 $3.99/月（按年付）"
+        url: "https://1password.com"
+      - name: "Apple 密码"
+        verdict: "苹果生态免费内置 iCloud 同步，已支持 Windows 桥接"
+        url: "https://support.apple.com/guide/passwords/welcome/web"
+    lazy_pick:
+      name: "Bitwarden"
+      reason: "跨 Windows/安卓/iOS 无脑选 Bitwarden 官方免费版；全家纯苹果选 Apple 密码，离线极客也可选 KeePassXC。"
+      url: "https://github.com/bitwarden/clients"
+    tags: ["低门槛", "安全必做", "开源免费"]
+    verified_note: "核实于 2026-12：Bitwarden 内置 TOTP 动态码需订阅 Premium（$19.80/年）；自建 Vaultwarden 必须上 HTTPS 并定期离线备份。"
+    keywords: ["密码管理", "Bitwarden", "Vaultwarden", "1Password", "安全"]
+
+  - id: vps-security-baseline
+    issue_no: 12
+    domain: network-sec
+    title: "个人 VPS 到手必做的安全基线与监控组合"
+    priority: false
+    options:
+      - name: "SSH 密钥 + UFW + Fail2ban"
+        verdict: "禁 root 与密码登录、默认拒入、自动封禁爆破 IP"
+        url: "https://github.com/fail2ban/fail2ban"
+      - name: "Docker Compose"
+        verdict: "容器隔离业务与自动重启，升级迁移全靠 yaml"
+        url: "https://github.com/docker/compose"
+      - name: "Beszel"
+        verdict: "极轻量开源面板，盯 CPU/内存/磁盘与 Docker 容器状态"
+        url: "https://github.com/henrygd/beszel"
+      - name: "Uptime Kuma"
+        verdict: "开源存活拨测与告警面板，支持 90+ 通知渠道"
+        url: "https://github.com/louislam/uptime-kuma"
+    lazy_pick:
+      name: "SSH 密钥 + UFW + Fail2ban"
+      reason: "开机 5 分钟内先做完禁密码登录与防火墙，再装 Docker 跑业务；面板端口只绑内网或 Tailscale 别裸奔。"
+      url: "https://github.com/fail2ban/fail2ban"
+    tags: ["中门槛", "Linux", "防爆破"]
+    verified_note: "核实于 2026-12：新 VPS 上线数分钟即遭全网扫描，监控面板（3001/8090 端口）切忌直接暴露公网无鉴权。"
+    keywords: ["VPS", "SSH", "Fail2ban", "Docker", "Beszel", "安全基线"]
+
+  # ──────────────── 周四 · 影音与数据（4 期） ────────────────
+  - id: cloud-4k-media
+    issue_no: 13
+    domain: media-data
+    title: "网盘挂载 + 4K 海报墙观影成熟流怎么搭？"
+    priority: false
+    options:
+      - name: "OpenList"
+        verdict: "AList 社区安全分叉（AGPL-3.0），挂载主流网盘且无隐藏遥测"
+        url: "https://github.com/OpenListTeam/OpenList"
+      - name: "CloudDrive2"
+        verdict: "闭源高性能挂载/STRM，进阶授权买断标价约 ¥499（常促 ¥299）"
+        url: "https://clouddrive2.com"
+      - name: "Jellyfin"
+        verdict: "GPL-2.0+ 全功能开源免费海报墙与硬解服务端（平替付费 Emby）"
+        url: "https://github.com/jellyfin/jellyfin"
+      - name: "Infuse / VidHub"
+        verdict: "苹果生态播放器：Infuse 体验顶级（约 $16.99/年），VidHub 更平价"
+        url: "https://firecore.com/infuse"
+    lazy_pick:
+      name: "OpenList"
+      reason: "网盘挂载直接上 OpenList（远离旧 AList 争议）；服务端用全免费的 Jellyfin，手机/电视直连看选 VidHub 或 Infuse。"
+      url: "https://github.com/OpenListTeam/OpenList"
+    tags: ["中门槛", "自托管", "4K观影"]
+    verified_note: "核实于 2026-12：原 AList 易主后引入未充分披露的遥测争议，已迁往 OpenList 并建议轮换旧网盘 Token；Emby 硬解需付费。"
+    keywords: ["网盘", "4K", "OpenList", "AList", "Jellyfin", "Infuse", "海报墙"]
+
+  - id: photo-backup
+    issue_no: 14
+    domain: media-data
+    title: "手机照片自动备份，替代网盘/iCloud 怎么选？"
+    priority: false
+    options:
+      - name: "Immich"
+        verdict: "超 10 万 Star 开源免费相册王者，AI 搜图极快，已进化到 v4"
+        url: "https://github.com/immich-app/immich"
+      - name: "Ente Photos"
+        verdict: "开源可自建，主打零知识端到端加密（也卖官方云空间）"
+        url: "https://github.com/ente/ente"
+      - name: "飞牛相册 (fnOS)"
+        verdict: "国内新手省心，实况照片/RAW 与本地 AI 识别口碑好"
+        url: "https://www.fnnas.com"
+      - name: "Synology Photos"
+        verdict: "随群晖附带，多用户隔离与稳定性极强，但 AI 迭代较慢"
+        url: "https://www.synology.com"
+    lazy_pick:
+      name: "Immich"
+      reason: "爱折腾有 Docker 首选 Immich（现在已非常稳定）；追求零配置直接用飞牛/群晖自带相册。"
+      url: "https://github.com/immich-app/immich"
+    tags: ["低-中门槛", "Docker", "照片备份"]
+    verified_note: "核实于 2026-12：Immich 仍建议配定时数据库备份；飞牛 fnOS 务必及时升修复版且禁公网裸奔（2026 初曾曝高危漏洞）。"
+    keywords: ["相册", "Immich", "Ente", "飞牛", "照片备份", "iCloud平替"]
+
+  - id: backup-321
+    issue_no: 15
+    domain: media-data
+    title: "重要资料防丢「3-2-1 备份」怎么懒人落地？"
+    priority: false
+    options:
+      - name: "Restic"
+        verdict: "开源免费 CLI，加密去重快照极稳，适合 cron 无人值守"
+        url: "https://github.com/restic/restic"
+      - name: "Kopia"
+        verdict: "开源免费带桌面 GUI/Web 界面，增量去重速度快"
+        url: "https://github.com/kopia/kopia"
+      - name: "Rclone"
+        verdict: "支持 40+ 网盘与 S3/R2 异地同步，备份搭档万金油"
+        url: "https://github.com/rclone/rclone"
+      - name: "Syncthing"
+        verdict: "P2P 无感双向同步（不等于备份！安卓用 Syncthing-Fork）"
+        url: "https://github.com/syncthing/syncthing"
+    lazy_pick:
+      name: "Kopia"
+      reason: "想有界面点点点就选 Kopia（命令行党选 Restic）+ Rclone 加密传 R2/网盘，每半年记得真试一次恢复！"
+      url: "https://github.com/kopia/kopia"
+    tags: ["中门槛", "防丢必学", "开源免费"]
+    verified_note: "核实于 2026-12：Syncthing 官方安卓版已归档停更，需改用 Syncthing-Fork；同步不会防误删/勒索，必须配快照。"
+    keywords: ["备份", "3-2-1", "Restic", "Kopia", "Rclone", "Syncthing"]
+
+  - id: nas-os-choice
+    issue_no: 16
+    domain: media-data
+    title: "个人 NAS 系统怎么选（白群/黑群/飞牛/TrueNAS）？"
+    priority: false
+    options:
+      - name: "飞牛 fnOS"
+        verdict: "核心免费、中文界面门槛最低，普通闲置电脑即可起飞"
+        url: "https://www.fnnas.com"
+      - name: "TrueNAS Community"
+        verdict: "原 SCALE，开源免费无盘数限制，ZFS 数据校验最硬核"
+        url: "https://www.truenas.com"
+      - name: "Unraid"
+        verdict: "旧硬盘混插最省钱，All-in-One 友好；$49–$249 商业授权"
+        url: "https://unraid.net"
+      - name: "群晖 DSM"
+        verdict: "白群晖买硬件送最稳体验；黑群晖非官方引导升级易崩"
+        url: "https://www.synology.com"
+    lazy_pick:
+      name: "飞牛 fnOS"
+      reason: "DIY 新手低成本先拿旧主机装飞牛练手（关公网裸奔）；重度数据党选 TrueNAS，多盘混插选 Unraid。"
+      url: "https://www.fnnas.com"
+    tags: ["低-高门槛", "自托管", "NAS"]
+    verified_note: "核实于 2026-12：飞牛曾曝 2026 初高危漏洞务必更新并禁公网；群晖新款收紧 NVMe 认证；黑群洗白有封号风险且已删 Video Station。"
+    keywords: ["NAS", "飞牛", "fnOS", "TrueNAS", "Unraid", "群晖"]
+
+  # ──────────────── 周五 · 信息与知识库（4 期） ────────────────
+  - id: rss-readers
+    issue_no: 17
+    domain: info-pkm
+    title: "告别算法投喂：现代 RSS 阅读器与订阅组合"
+    priority: false
+    options:
+      - name: "Folo（原 Follow）"
+        verdict: "整合 RSSHub 与 AI 摘要，免费版限 150 源/每日 3 次摘要"
+        url: "https://github.com/RSSNext/Folo"
+      - name: "FreshRSS"
+        verdict: "轻量成熟自托管聚合端，兼容 Reader/Fever API 接客户端"
+        url: "https://github.com/FreshRSS/FreshRSS"
+      - name: "Miniflux"
+        verdict: "Go 单二进制极简低占用，强过滤规则适合长期后台挂机"
+        url: "https://github.com/miniflux/v2"
+      - name: "RSSHub"
+        verdict: "把无 RSS 的公众号/B站/网站转成订阅源，建议自建防限流"
+        url: "https://github.com/DIYgod/RSSHub"
+    lazy_pick:
+      name: "Folo（原 Follow）"
+      reason: "零折腾新手直接装 Folo；苹果纯本地免费用 NetNewsWire，有 NAS/VPS 上 FreshRSS 或 Miniflux + RSSHub。"
+      url: "https://github.com/RSSNext/Folo"
+    tags: ["低门槛", "信息流", "开源"]
+    verified_note: "核实于 2026-12：Follow 已更名 Folo 且免费版有限额；RSSHub 公共实例易限流，长期稳定推荐自建。"
+    keywords: ["RSS", "Folo", "Follow", "FreshRSS", "Miniflux", "RSSHub"]
+
+  - id: local-notes-pkm
+    issue_no: 18
+    domain: info-pkm
+    title: "本地笔记与个人知识库怎么选（不锁死平台）？"
+    priority: false
+    options:
+      - name: "Obsidian"
+        verdict: "纯本地 Markdown 文件，插件生态最强，个人商用均免费（闭源）"
+        url: "https://obsidian.md"
+      - name: "思源笔记 SiYuan"
+        verdict: "AGPL-3.0 开源中文块引用/PDF 批注强；WebDAV 同步需 $64 买断"
+        url: "https://github.com/siyuan-note/siyuan"
+      - name: "Logseq"
+        verdict: "AGPL-3.0 开源免费，2.0 已转向 SQLite DB + Markdown 镜像"
+        url: "https://github.com/logseq/logseq"
+      - name: "Notion"
+        verdict: "云端协作与数据库上手最快，但非本地优先且受网络/限额影响"
+        url: "https://www.notion.so"
+    lazy_pick:
+      name: "Obsidian"
+      reason: "想要几十年后还能用记事本打开笔记无脑选 Obsidian（配合 iCloud/Syncthing 免费同步）；爱块引用选思源。"
+      url: "https://obsidian.md"
+    tags: ["低门槛", "Markdown", "本地优先"]
+    verified_note: "核实于 2026-12：Obsidian 已取消强制商用授权；思源 WebDAV 不支持坚果云；Logseq 旧 Markdown 版已停止加新功能。"
+    keywords: ["笔记", "知识库", "Obsidian", "思源", "Logseq", "Notion"]
+
+  - id: read-later-archive
+    issue_no: 19
+    domain: info-pkm
+    title: "稍后阅读与网页永久防失效存档（Pocket 停服后）"
+    priority: false
+    options:
+      - name: "SingleFile"
+        verdict: "免费开源扩展/CLI，把整页图片样式压进单个离线 HTML"
+        url: "https://github.com/gildas-lormeau/SingleFile"
+      - name: "Karakeep（原 Hoarder）"
+        verdict: "AGPL-3.0 自托管爆款，AI 自动打标+全文存档+Pocket 导入"
+        url: "https://github.com/karakeep-app/karakeep"
+      - name: "ArchiveBox"
+        verdict: "重型本地多格式归档（HTML/PDF/媒体/WARC），适合收藏控"
+        url: "https://github.com/ArchiveBox/ArchiveBox"
+      - name: "Readwise Reader"
+        verdict: "阅读高亮批注体验顶级，但纯付费（$7.99/月起，教育 5 折）"
+        url: "https://readwise.io/read"
+    lazy_pick:
+      name: "SingleFile"
+      reason: "不折腾服务器直接浏览器装 SingleFile 随手存单文件；有 NAS/VPS 强烈推荐部署 Karakeep 当私人书签库。"
+      url: "https://github.com/gildas-lormeau/SingleFile"
+    tags: ["低-中门槛", "防失效", "开源免费"]
+    verified_note: "核实于 2026-12：Mozilla Pocket 已于 2025-07 停服；热门开源项目 Hoarder 因商标原因已正式更名 Karakeep。"
+    keywords: ["稍后阅读", "Karakeep", "Hoarder", "SingleFile", "Pocket", "书签"]
+
+  - id: video-podcast-summary
+    issue_no: 20
+    domain: info-pkm
+    title: "长视频 / 播客 AI 摘要与学习流怎么搭？"
+    priority: false
+    options:
+      - name: "NotebookLM"
+        verdict: "免费每本 50 来源，问答精准且能生成播客式音频总结"
+        url: "https://notebooklm.google.com"
+      - name: "faster-whisper"
+        verdict: "MIT 开源本地语音转文字，更快更省显存且隐私完全不出机"
+        url: "https://github.com/SYSTRAN/faster-whisper"
+      - name: "BibiGPT"
+        verdict: "粘贴 B站/YouTube/播客即出摘要脑图，现为闭源商业订阅 SaaS"
+        url: "https://bibigpt.co"
+    lazy_pick:
+      name: "NotebookLM"
+      reason: "公开英文/文档深度消化直接上 NotebookLM 免费版；涉及内部会议隐私录像则本地跑 faster-whisper。"
+      url: "https://notebooklm.google.com"
+    tags: ["低-中门槛", "学习提效", "AI摘要"]
+    verified_note: "核实于 2026-12：BibiGPT 已转为闭源商业 SaaS（免费额有限）；NotebookLM 需关注网络可达性与隐私数据上云限制。"
+    keywords: ["AI摘要", "NotebookLM", "Whisper", "B站", "播客", "转录"]
+
+  # ──────────────── 周六 · 电脑手机技巧（4 期） ────────────────
+  - id: lan-file-transfer
+    issue_no: 21
+    domain: daily-tips
+    title: "局域网无感跨设备传文件与剪贴板同步"
+    priority: false
+    options:
+      - name: "LocalSend"
+        verdict: "开源免费五端通吃，免登录免流量局域网极速互传首选"
+        url: "https://github.com/localsend/localsend"
+      - name: "PairDrop"
+        verdict: "开源网页即开即用，还支持临时公网房间跨网配对（Snapdrop 续作）"
+        url: "https://github.com/schlagmichdoch/PairDrop"
+      - name: "KDE Connect"
+        verdict: "开源免费，额外支持跨端剪贴板同步、通知镜像与手机遥控"
+        url: "https://github.com/KDE/kdeconnect-kde"
+    lazy_pick:
+      name: "LocalSend"
+      reason: "手机电脑传文件无脑装 LocalSend（彻底告别微信文件助手限速压图）；临时救急不想装软件就打开 PairDrop。"
+      url: "https://github.com/localsend/localsend"
+    tags: ["小白", "3 分钟", "开源免费"]
+    verified_note: "核实于 2026-12：老牌 Snapdrop 上游基本停滞；KDE Connect 务必升级新版并避免在陌生公共 Wi-Fi 裸开。"
+    keywords: ["互传", "LocalSend", "PairDrop", "KDE Connect", "剪贴板"]
+
+  - id: launcher-screenshot
+    issue_no: 22
+    domain: daily-tips
+    title: "Windows / Mac 效率启动器与截图黄金组合"
+    priority: false
+    options:
+      - name: "Raycast"
+        verdict: "Mac 与 Win 双持（已上架微软商店），启动器/剪贴板历史免费"
+        url: "https://www.raycast.com"
+      - name: "PowerToys"
+        verdict: "微软官方开源增强包，分屏/OCR 取字/快捷搜索全免费"
+        url: "https://github.com/microsoft/PowerToys"
+      - name: "Flow Launcher"
+        verdict: "开源轻量 Windows 启动器，社区插件丰富"
+        url: "https://github.com/Flow-Launcher/Flow.Launcher"
+      - name: "ShareX"
+        verdict: "Windows 纯开源无广告自动化截图录屏上传神器"
+        url: "https://github.com/ShareX/ShareX"
+    lazy_pick:
+      name: "Raycast"
+      reason: "双平台或 Mac 党首选 Raycast 免费版；Windows 开源控选 PowerToys + ShareX（贴图长截图党可另试 PixPin）。"
+      url: "https://www.raycast.com"
+    tags: ["小白", "5 分钟", "装机必备"]
+    verified_note: "核实于 2026-12：Raycast 已登陆 Windows 不再是 Mac 独占；PixPin 部分高级功能已转入约 $30/年 Pro 订阅。"
+    keywords: ["启动器", "截图", "Raycast", "PowerToys", "ShareX", "Flow"]
+
+  - id: browser-extensions
+    issue_no: 23
+    domain: daily-tips
+    title: "浏览器精简提效必装插件组合（MV3 时代）"
+    priority: false
+    options:
+      - name: "uBlock Origin Lite"
+        verdict: "Chrome MV3 官方轻量拦截版（Firefox 仍可用完整版 uBO）"
+        url: "https://github.com/uBlockOrigin/uBOL-home"
+      - name: "ScriptCat（脚本猫）"
+        verdict: "开源免费且已适配 MV3 的国产油猴脚本管理器"
+        url: "https://github.com/scriptscat/scriptcat"
+      - name: "沉浸式翻译"
+        verdict: "双语对照网页阅读神器，支持自带 API Key（闭源）"
+        url: "https://immersivetranslate.com"
+      - name: "Bitwarden"
+        verdict: "开源跨端密码填充，平滑兼容 MV3 零成本同步"
+        url: "https://bitwarden.com"
+    lazy_pick:
+      name: "uBlock Origin Lite"
+      reason: "精简 4 件套够用一整年：去广告（uBOL）+ 密码（Bitwarden）+ 脚本（ScriptCat）+ 按需翻译。"
+      url: "https://github.com/uBlockOrigin/uBOL-home"
+    tags: ["小白", "5 分钟", "浏览器"]
+    verified_note: "核实于 2026-12：Chrome MV3 已下架经典 uBO 和 Violentmonkey；沉浸式翻译已闭源，敏感内网页面切勿开启。"
+    keywords: ["插件", "去广告", "uBlock", "ScriptCat", "油猴", "翻译"]
+
+  - id: local-media-pdf
+    issue_no: 24
+    domain: daily-tips
+    title: "音视频与 PDF 本地万能处理（再也不上传隐私文档）"
+    priority: false
+    options:
+      - name: "LosslessCut"
+        verdict: "开源免费不重编码秒级无损裁剪/合并音视频（GitHub 免费）"
+        url: "https://github.com/mifi/lossless-cut"
+      - name: "HandBrake"
+        verdict: "GPLv2 开源免费可视化批量转码压制视频，零广告"
+        url: "https://handbrake.fr"
+      - name: "FFmpeg"
+        verdict: "底层音视频处理工业标准，几乎所有工具背后都是它"
+        url: "https://ffmpeg.org"
+      - name: "Stirling-PDF"
+        verdict: "NAS/自托管全套 PDF 工具箱（≤5 人自建免费，超 5 人收费）"
+        url: "https://github.com/Stirling-Tools/Stirling-PDF"
+    lazy_pick:
+      name: "LosslessCut"
+      reason: "剪录屏片段首选 LosslessCut，压体积选 HandBrake；Windows 离线弄 PDF 无脑 PDF24（tools.pdf24.org，闭源免费）。"
+      url: "https://github.com/mifi/lossless-cut"
+    tags: ["小白", "离线隐私", "万能工具"]
+    verified_note: "核实于 2026-12：Stirling-PDF 已转 Open-Core（>5 人收费）；下载 HandBrake 务必认准官网防山寨捆绑站。"
+    keywords: ["PDF", "视频剪辑", "FFmpeg", "LosslessCut", "HandBrake", "Stirling"]
+
+  # ──────────────── 周日 · 省钱避坑（4 期） ────────────────
+  - id: domain-buying
+    issue_no: 25
+    domain: pitfalls-pick
+    title: "个人域名怎么买最便宜又防续费大坑？"
+    priority: false
+    options:
+      - name: "Cloudflare Registrar"
+        verdict: "零加价成本价（.com 约 $11.17/年），注册续费同价但绑定 CF NS"
+        url: "https://cloudflare.com/products/registrar"
+      - name: "Porkbun"
+        verdict: "透明低溢价（.com 约 $11.81/年），送隐私且可自由切 DNS"
+        url: "https://porkbun.com"
+      - name: "Spaceship"
+        verdict: "Namecheap 旗下清爽平价（当前 .com 常规续费约 $10.18/年）"
+        url: "https://www.spaceship.com"
+      - name: "NameSilo"
+        verdict: "零售续费已涨至 $19.99/年，需免费进折扣计划才 $12 起"
+        url: "https://namesilo.com"
+    lazy_pick:
+      name: "Cloudflare Registrar"
+      reason: "打算一直挂 Cloudflare CDN 就直接成本价买；想自由换国内/其他 DNS 解析则选 Porkbun。"
+      url: "https://cloudflare.com/products/registrar"
+    tags: ["低门槛", "省钱避坑", "续费透明"]
+    verified_note: "核实于 2026-12：Verisign 已于 2026-11 上调 .com 批发价至 $11.17/年；面向大陆服务器建站仍需工信部 ICP 备案。"
+    keywords: ["域名", "Cloudflare", "Porkbun", "Spaceship", "备案", "省钱"]
+
+  - id: oss-alternatives
+    issue_no: 26
+    domain: pitfalls-pick
+    title: "常见付费软件的高性价比免费/开源平替清单"
+    priority: false
+    options:
+      - name: "修图：GIMP 3.0 / Photopea"
+        verdict: "GIMP 3.0 已正式大升级；轻修图网页直开选 Photopea（闭源免费）"
+        url: "https://www.gimp.org"
+      - name: "剪辑：DaVinci Resolve"
+        verdict: "闭源免费版已堪比专业级剪辑调色（纯开源备选 Kdenlive）"
+        url: "https://www.blackmagicdesign.com/products/davinciresolve"
+      - name: "办公：ONLYOFFICE / LibreOffice"
+        verdict: "改 docx/pptx 排版兼容选 ONLYOFFICE，本地传统套件选 LibreOffice"
+        url: "https://www.onlyoffice.com"
+      - name: "远控：RustDesk"
+        verdict: "AGPL-3.0 可自建中继替代 TeamViewer/向日葵（企业 Pro 付费）"
+        url: "https://github.com/rustdesk/rustdesk"
+    lazy_pick:
+      name: "RustDesk"
+      reason: "务实省钱组合：Photopea（轻修图）+ DaVinci 免费版（剪视频）+ ONLYOFFICE（办公）+ RustDesk（远控）。"
+      url: "https://github.com/rustdesk/rustdesk"
+    tags: ["小白", "省钱清单", "平替"]
+    verified_note: "核实于 2026-12：Photopea 与 DaVinci 实为闭源免费软件；ONLYOFFICE 与 RustDesk 含 AGPL + 商业双轨授权。"
+    keywords: ["平替", "GIMP", "DaVinci", "ONLYOFFICE", "RustDesk", "免费"]
+
+  - id: evaluate-oss-repo
+    issue_no: 27
+    domain: pitfalls-pick
+    title: "30 秒判断一个开源项目靠不靠谱、会不会烂尾"
+    priority: false
+    options:
+      - name: "OpenSSF Scorecard"
+        verdict: "自动化 0–10 分仓库安全体检，查分支保护与依赖风险"
+        url: "https://scorecard.dev"
+      - name: "Star History"
+        verdict: "看 Star 曲线，快速识别异常脉冲刷星与长期稳步增长"
+        url: "https://star-history.com"
+      - name: "Choose a License"
+        verdict: "速查 MIT/Apache/GPL/AGPL 边界，避免误踩传染协议"
+        url: "https://choosealicense.com"
+      - name: "Sigstore (Cosign)"
+        verdict: "查验 Docker 镜像与 Release 产物是否有加密签名防投毒"
+        url: "https://www.sigstore.dev"
+    lazy_pick:
+      name: "OpenSSF Scorecard"
+      reason: "四步口诀：看近 3–6 月发版频率 → 看 Issues 响应 → 查 License 清晰度 → 再用 Star History 与 Scorecard 交叉验货。"
+      url: "https://scorecard.dev"
+    tags: ["小白", "避坑心法", "安全"]
+    verified_note: "核实于 2026-12：老牌分析站 OSSInsight 已于 2026-12-04 关闭实时分析转为只读归档，请勿继续依赖其 API。"
+    keywords: ["开源", "避坑", "License", "Scorecard", "Star History"]
+
+  - id: free-monitoring
+    issue_no: 28
+    domain: pitfalls-pick
+    title: "免费个人监控、状态页与定时任务心跳告警"
+    priority: false
+    options:
+      - name: "UptimeRobot"
+        verdict: "免部署老牌拨测：免费 50 个监控 / 5 分钟间隔 / 邮件告警"
+        url: "https://uptimerobot.com"
+      - name: "Healthchecks.io"
+        verdict: "开源定时脚本死人开关（托管免费 20 项），没准点跑就报警"
+        url: "https://healthchecks.io"
+      - name: "Uptime Kuma v2"
+        verdict: "MIT 自托管高颜值面板，90+ 通知渠道，v2.0 已进稳定版"
+        url: "https://github.com/louislam/uptime-kuma"
+      - name: "Gatus"
+        verdict: "Go <20MB 轻量镜像，纯 YAML 配置支持 DNS/JSONPath/SSL 断言"
+        url: "https://github.com/TwiN/gatus"
+    lazy_pick:
+      name: "UptimeRobot"
+      reason: "没服务器选 UptimeRobot 盯网页 + Healthchecks.io 盯每日备份脚本；有 VPS/NAS 无脑上 Uptime Kuma v2。"
+      url: "https://uptimerobot.com"
+    tags: ["低-中门槛", "防失联", "监控"]
+    verified_note: "核实于 2026-12：UptimeRobot 免费版不含原生 Webhook/域名到期/高级 SSL 告警，SSL 证书监控可用 Gatus 或 Kuma。"
+    keywords: ["监控", "Uptime Kuma", "UptimeRobot", "Healthchecks", "Gatus", "告警"]

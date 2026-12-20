@@ -1,0 +1,12 @@
+# Cache headers for Cloudflare Pages (ignored safely by GitHub Pages)
+/index.html
+  Cache-Control: public, max-age=300, must-revalidate
+
+/archive.html
+  Cache-Control: public, max-age=600, must-revalidate
+
+/evergreen.html
+  Cache-Control: public, max-age=600, must-revalidate
+
+/20*.html
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
