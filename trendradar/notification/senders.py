@@ -1276,6 +1276,82 @@ def send_to_slack(
     return True
 
 
+def _build_clean_digest_markdown(
+    rss_items: Optional[list],
+    ai_analysis: Any,
+) -> tuple[str, str]:
+    """Build a clean, readable Markdown daily tech digest for personal WeChat/ServerChan."""
+    from datetime import datetime, timezone, timedelta
+
+    cst = timezone(timedelta(hours=8))
+    today = datetime.now(cst).strftime("%Y-%m-%d")
+    title = f"今日技术精选 · {today}"
+    sections: list[str] = [f"# {title}", ""]
+
+    def _get(obj: Any, key: str) -> str:
+        if obj is None:
+            return ""
+        val = obj.get(key, "") if isinstance(obj, dict) else getattr(obj, key, "")
+        return (val or "").strip()
+
+    core = _get(ai_analysis, "core_trends")
+    rss_insights = _get(ai_analysis, "rss_insights")
+    signals = _get(ai_analysis, "signals")
+    controversy = _get(ai_analysis, "sentiment_controversy")
+    outlook = _get(ai_analysis, "outlook_strategy")
+
+    if core:
+        sections.extend([f"> {core}", ""])
+
+    if rss_insights and "今日无高价值" not in rss_insights:
+        sections.extend(["---", "", "## 精选看点", ""])
+        for line in rss_insights.splitlines():
+            line = line.strip()
+            if line:
+                sections.append(line)
+                sections.append("")
+
+    if signals and "暂无" not in signals:
+        sections.extend(["## 值得关注的变化", "", signals, ""])
+
+    if controversy and "暂无" not in controversy:
+        sections.extend(["## 社区争议", "", controversy, ""])
+
+    if outlook and "暂无" not in outlook:
+        sections.extend(["## 行动建议", "", outlook, ""])
+
+    # Clean source-grouped link list (no emoji soup, no brand-tag noise, no trailing rank numbers)
+    links_by_source: dict[str, list[tuple[str, str, str]]] = {}
+    seen_urls: set[str] = set()
+    for group in (rss_items or []):
+        titles = group.get("titles", []) if isinstance(group, dict) else []
+        for item in titles:
+            if not isinstance(item, dict):
+                continue
+            item_title = (item.get("title") or "").strip()
+            item_url = (item.get("url") or item.get("mobile_url") or "").strip()
+            source = (item.get("source_name") or item.get("feed_name") or "RSS").strip()
+            time_display = (item.get("time_display") or "").strip()
+            if not item_title or not item_url or item_url in seen_urls:
+                continue
+            seen_urls.add(item_url)
+            links_by_source.setdefault(source, []).append((item_title, item_url, time_display))
+
+    if links_by_source:
+        sections.extend(["---", "", "## 原文索引", ""])
+        for source, items in links_by_source.items():
+            sections.append(f"### {source}")
+            sections.append("")
+            for item_title, item_url, time_display in items:
+                meta = f" `{time_display}`" if time_display else ""
+                sections.append(f"- [{item_title}]({item_url}){meta}")
+            sections.append("")
+
+    if len(sections) <= 2:
+        sections.append("今日无高价值技术更新。")
+
+    return title, "\n".join(sections).strip()
+
 def send_to_generic_webhook(
     webhook_url: str,
     payload_template: Optional[str],
@@ -1333,29 +1409,10 @@ def send_to_generic_webhook(
     # 日志前缀
     log_prefix = f"通用Webhook{account_label}" if account_label else "通用Webhook"
 
-    # 渲染 AI 分析内容并提取统计数据（通用 Webhook 使用 markdown 格式）
-    ai_content = _render_ai_analysis(ai_analysis, "wework") if ai_analysis else None
-    ai_stats = _extract_ai_stats(ai_analysis)
-
-    # 获取分批内容
-    # 使用 'wework' 作为 format_type 以获取 markdown 格式的通用输出
-    # 预留一定空间给模板外壳
-    template_overhead = 200
-    batches = split_content_func(
-        report_data, "wework", update_info, max_bytes=batch_size - template_overhead, mode=mode,
-        rss_items=rss_items,
-        rss_new_items=rss_new_items,
-        ai_content=ai_content,
-        standalone_data=standalone_data,
-        ai_stats=ai_stats,
-        report_type=report_type,
-        search_items=search_items,
-        search_new_items=search_new_items,
-        show_search_snippet=show_search_snippet,
-    )
-
-    # 统一添加批次头部
-    batches = add_batch_headers(batches, "wework", batch_size)
+    # 使用精简可读的 Markdown 日报排版（去除冗余统计与 emoji 堆砌）
+    digest_title, clean_md = _build_clean_digest_markdown(rss_items, ai_analysis)
+    report_type = digest_title
+    batches = [clean_md]
 
     print(f"{log_prefix}消息分为 {len(batches)} 批次发送 [{report_type}]")
 
