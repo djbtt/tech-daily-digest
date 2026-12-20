@@ -208,6 +208,9 @@ def send_to_feishu(
             }
 
         try:
+            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
+                payload["short"] = short_summary
+
             response = requests.post(
                 webhook_url, headers=headers, json=payload, proxies=proxies, timeout=30
             )
@@ -335,6 +338,9 @@ def send_to_dingtalk(
         }
 
         try:
+            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
+                payload["short"] = short_summary
+
             response = requests.post(
                 webhook_url, headers=headers, json=payload, proxies=proxies, timeout=30
             )
@@ -471,6 +477,9 @@ def send_to_wework(
         )
 
         try:
+            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
+                payload["short"] = short_summary
+
             response = requests.post(
                 webhook_url, headers=headers, json=payload, proxies=proxies, timeout=30
             )
@@ -595,6 +604,9 @@ def send_to_telegram(
         }
 
         try:
+            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
+                payload["short"] = short_summary
+
             response = requests.post(
                 url, headers=headers, json=payload, proxies=proxies, timeout=30
             )
@@ -921,6 +933,9 @@ def send_to_ntfy(
             current_headers["Title"] = f"{report_type_en} ({actual_batch_num}/{total_batches})"
 
         try:
+            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
+                payload["short"] = short_summary
+
             response = requests.post(
                 url,
                 headers=current_headers,
@@ -1112,6 +1127,9 @@ def send_to_bark(
         }
 
         try:
+            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
+                payload["short"] = short_summary
+
             response = requests.post(
                 api_endpoint,
                 json=payload,
@@ -1251,6 +1269,9 @@ def send_to_slack(
         payload = {"text": mrkdwn_content}
 
         try:
+            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
+                payload["short"] = short_summary
+
             response = requests.post(
                 webhook_url, headers=headers, json=payload, proxies=proxies, timeout=30
             )
@@ -1276,19 +1297,56 @@ def send_to_slack(
     return True
 
 
-def _build_clean_digest_markdown(
-    rss_items: Optional[list],
+def _esc(text: str) -> str:
+    import html as _html
+    return _html.escape(text or "", quote=True)
+
+
+def _source_meta(source: str) -> tuple[str, str]:
+    """Return (short_label, accent_hex) for a feed source."""
+    s = (source or "").lower()
+    if "python" in s:
+        return "Python", "#3776ab"
+    if "typescript" in s:
+        return "TypeScript", "#3178c6"
+    if "trending" in s:
+        return "Trending", "#16a34a"
+    if "changelog" in s:
+        return "Changelog", "#9333ea"
+    if "blog" in s:
+        return "GitHub Blog", "#0f172a"
+    if "hacker news" in s:
+        return "Hacker News", "#f97316"
+    return (source or "RSS")[:14], "#64748b"
+
+
+def _parse_insight_items(raw_text: str) -> list[tuple[str, str]]:
+    """Parse numbered lines like '1. 标题：说明' into (title, desc) pairs."""
+    import re as _re
+    items: list[tuple[str, str]] = []
+    for line in (raw_text or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        line = _re.sub(r"^\d+[\.、\)]\s*", "", line)
+        if "：" in line:
+            head, tail = line.split("：", 1)
+            items.append((head.strip(), tail.strip()))
+        elif ":" in line and len(line.split(":", 1)[0]) < 45:
+            head, tail = line.split(":", 1)
+            items.append((head.strip(), tail.strip()))
+        else:
+            items.append((line, ""))
+    return items
+
+
+def _build_digest_html(
+    title: str,
+    date_full: str,
     ai_analysis: Any,
-) -> tuple[str, str]:
-    """Build a mobile-first, scannable Markdown daily tech digest for WeChat/ServerChan."""
-    from datetime import datetime, timezone, timedelta
-
-    cst = timezone(timedelta(hours=8))
-    today = datetime.now(cst).strftime("%m-%d")
-    title = f"今日技术精选 · {today}"
-    # Note: ServerChan already renders `title` as the page header, so avoid repeating H1 in body.
-    sections: list[str] = []
-
+    links_by_source: dict[str, list[tuple[str, str, str]]],
+) -> str:
+    """Render a crisp, mobile-first TLDR/HelloGitHub-inspired HTML daily digest."""
     def _get(obj: Any, key: str) -> str:
         if obj is None:
             return ""
@@ -1301,35 +1359,392 @@ def _build_clean_digest_markdown(
     controversy = _get(ai_analysis, "sentiment_controversy")
     outlook = _get(ai_analysis, "outlook_strategy")
 
-    if core:
-        sections.extend([f"> {core}", ""])
+    total_links = sum(len(v) for v in links_by_source.values())
+    source_count = len(links_by_source)
 
+    highlight_cards: list[str] = []
     if rss_insights and "今日无高价值" not in rss_insights:
-        sections.extend(["**精选看点**", ""])
-        for line in rss_insights.splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            # Split "1. 标题：说明" into bold title + indented short line for easy thumb-scanning
-            if "：" in line:
-                head, tail = line.split("：", 1)
-                sections.append(f"**{head.strip()}**")
-                if tail.strip():
-                    sections.append(tail.strip())
-            else:
-                sections.append(line)
-            sections.append("")
+        for idx, (head, desc) in enumerate(_parse_insight_items(rss_insights), 1):
+            desc_html = f'<p class="card-desc">{_esc(desc)}</p>' if desc else ""
+            highlight_cards.append(
+                f'<article class="card">'
+                f'  <div class="card-idx">{idx:02d}</div>'
+                f'  <div class="card-body">'
+                f'    <h3 class="card-title">{_esc(head)}</h3>'
+                f'    {desc_html}'
+                f'  </div>'
+                f'</article>'
+            )
 
+    extra_blocks: list[str] = []
     if signals and "暂无" not in signals:
-        sections.extend(["**新工具 / 变化**", "", signals, ""])
-
+        extra_blocks.append(
+            f'<section class="note note-blue">'
+            f'  <div class="note-label">值得关注的变化</div>'
+            f'  <p>{_esc(signals)}</p>'
+            f'</section>'
+        )
     if controversy and "暂无" not in controversy:
-        sections.extend(["**社区争议**", "", controversy, ""])
-
+        extra_blocks.append(
+            f'<section class="note note-amber">'
+            f'  <div class="note-label">社区争议</div>'
+            f'  <p>{_esc(controversy)}</p>'
+            f'</section>'
+        )
     if outlook and "暂无" not in outlook:
-        sections.extend(["**行动建议**", "", outlook, ""])
+        extra_blocks.append(
+            f'<section class="note note-green">'
+            f'  <div class="note-label">行动建议</div>'
+            f'  <p>{_esc(outlook)}</p>'
+            f'</section>'
+        )
 
-    links_by_source: dict[str, list[tuple[str, str]]] = {}
+    feed_sections: list[str] = []
+    for source, items in links_by_source.items():
+        label, color = _source_meta(source)
+        rows: list[str] = []
+        for item_title, item_url, time_display in items:
+            time_html = f'<span class="item-time">{_esc(time_display)}</span>' if time_display else ""
+            rows.append(
+                f'<a class="link-row" href="{_esc(item_url)}" target="_blank" rel="noopener noreferrer">'
+                f'  <span class="link-title">{_esc(item_title)}</span>'
+                f'  <span class="link-right">{time_html}<span class="arrow">↗</span></span>'
+                f'</a>'
+            )
+        feed_sections.append(
+            f'<div class="feed-group">'
+            f'  <div class="feed-head">'
+            f'    <span class="pill" style="--accent:{color}">{_esc(label)}</span>'
+            f'    <span class="feed-count">{len(items)}</span>'
+            f'  </div>'
+            f'  <div class="link-list">{"".join(rows)}</div>'
+            f'</div>'
+        )
+
+    tldr_html = (
+        f'<div class="tldr"><div class="tldr-label">今日主线</div><p>{_esc(core)}</p></div>'
+        if core else ""
+    )
+    highlights_html = (
+        f'<section class="section"><h2 class="section-title">精选看点</h2>'
+        f'<div class="cards">{"".join(highlight_cards)}</div></section>'
+        if highlight_cards else ""
+    )
+    empty_html = (
+        '<div class="empty">今日无高价值技术更新，省下 3 分钟写代码。</div>'
+        if not highlight_cards and not feed_sections else ""
+    )
+
+    from datetime import datetime, timezone, timedelta
+    updated_at = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
+
+    return f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>{_esc(title)}</title>
+<style>
+  :root {{
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-subtle: #f8fafc;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-dim: #94a3b8;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .04);
+  }}
+  @media (prefers-color-scheme: dark) {{
+    :root {{
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-subtle: #192231;
+      --text: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-dim: #64748b;
+      --border: #243044;
+      --primary: #60a5fa;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .35);
+    }}
+  }}
+  * {{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }}
+  body {{
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }}
+  .wrap {{
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 20px 16px 48px;
+  }}
+  .header {{
+    padding: 8px 2px 16px;
+  }}
+  .eyebrow {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    color: var(--primary);
+    margin-bottom: 6px;
+  }}
+  .dot {{
+    width: 7px; height: 7px; border-radius: 50%; background: var(--primary);
+    display: inline-block;
+  }}
+  h1 {{
+    margin: 0;
+    font-size: 26px;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+  }}
+  .meta {{
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }}
+  .tldr {{
+    background: linear-gradient(135deg, rgba(37, 99, 235, .10), rgba(14, 165, 233, .06));
+    border: 1px solid rgba(37, 99, 235, .18);
+    border-radius: 16px;
+    padding: 16px 18px;
+    margin-bottom: 22px;
+  }}
+  .tldr-label {{
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    color: var(--primary);
+    margin-bottom: 6px;
+  }}
+  .tldr p {{
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--text);
+  }}
+  .section {{
+    margin-top: 24px;
+  }}
+  .section-title {{
+    margin: 0 0 12px 2px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }}
+  .cards {{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }}
+  .card {{
+    display: flex;
+    gap: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }}
+  .card-idx {{
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary);
+    background: rgba(37, 99, 235, .10);
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+  }}
+  .card-body {{ min-width: 0; flex: 1; }}
+  .card-title {{
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.45;
+    font-weight: 600;
+    color: var(--text);
+  }}
+  .card-desc {{
+    margin: 6px 0 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-muted);
+  }}
+  .notes {{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 20px;
+  }}
+  .note {{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left-width: 3px;
+    border-radius: 12px;
+    padding: 13px 15px;
+    box-shadow: var(--shadow);
+  }}
+  .note-blue {{ border-left-color: #3b82f6; }}
+  .note-amber {{ border-left-color: #f59e0b; }}
+  .note-green {{ border-left-color: #10b981; }}
+  .note-label {{
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }}
+  .note p {{
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-muted);
+  }}
+  .feed-group {{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }}
+  .feed-head {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }}
+  .pill {{
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--accent, #2563eb);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }}
+  .feed-count {{
+    font-size: 12px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+  }}
+  .link-list {{
+    display: flex;
+    flex-direction: column;
+  }}
+  .link-row {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 0;
+    border-top: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+  }}
+  .link-row:first-child {{ border-top: none; padding-top: 6px; }}
+  .link-row:last-child {{ padding-bottom: 2px; }}
+  .link-row:active {{ opacity: .65; }}
+  .link-title {{
+    font-size: 14.5px;
+    line-height: 1.45;
+    font-weight: 500;
+    flex: 1;
+    min-width: 0;
+    word-break: break-word;
+  }}
+  .link-right {{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-dim);
+    font-size: 12px;
+  }}
+  .arrow {{
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 600;
+  }}
+  .empty {{
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }}
+  footer {{
+    margin-top: 28px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-dim);
+  }}
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="header">
+      <div class="eyebrow"><span class="dot"></span>TECH DAILY DIGEST</div>
+      <h1>{_esc(date_full)}</h1>
+      <div class="meta">{source_count} 个技术源 · 精选 {total_links} 条高信噪比动态</div>
+    </header>
+    {tldr_html}
+    {highlights_html}
+    {f'<div class="notes">{"".join(extra_blocks)}</div>' if extra_blocks else ''}
+    {f'<section class="section"><h2 class="section-title">原文直达</h2>{"".join(feed_sections)}</section>' if feed_sections else ''}
+    {empty_html}
+    <footer>更新于 {updated_at} (CST) · 由 Gemini 筛选并去噪</footer>
+  </main>
+</body>
+</html>
+"""
+
+
+def _build_digest_bundle(
+    rss_items: Optional[list],
+    ai_analysis: Any,
+) -> tuple[str, str, str]:
+    """Generate mobile card HTML (saved to docs/index.html) and ultra-clean WeChat notification."""
+    import os
+    from datetime import datetime, timezone, timedelta
+    from pathlib import Path
+
+    cst = timezone(timedelta(hours=8))
+    now = datetime.now(cst)
+    date_short = now.strftime("%m-%d")
+    date_full = now.strftime("%Y年%m月%d日")
+    title = f"今日技术精选 · {date_short}"
+
+    def _get(obj: Any, key: str) -> str:
+        if obj is None:
+            return ""
+        val = obj.get(key, "") if isinstance(obj, dict) else getattr(obj, key, "")
+        return (val or "").strip()
+
+    core = _get(ai_analysis, "core_trends")
+    rss_insights = _get(ai_analysis, "rss_insights")
+
+    links_by_source: dict[str, list[tuple[str, str, str]]] = {}
     seen_urls: set[str] = set()
     for group in (rss_items or []):
         titles = group.get("titles", []) if isinstance(group, dict) else []
@@ -1339,30 +1754,36 @@ def _build_clean_digest_markdown(
             item_title = (item.get("title") or "").strip()
             item_url = (item.get("url") or item.get("mobile_url") or "").strip()
             source = (item.get("source_name") or item.get("feed_name") or "RSS").strip()
+            time_display = (item.get("time_display") or "").strip()
             if not item_title or not item_url or item_url in seen_urls:
                 continue
             seen_urls.add(item_url)
-            links_by_source.setdefault(source, []).append((item_title, item_url))
+            links_by_source.setdefault(source, []).append((item_title, item_url, time_display))
 
-    if links_by_source:
-        sections.extend(["---", "", "**原文直达**", ""])
-        for source, items in links_by_source.items():
-            # Shorten verbose feed names for narrow phone screens
-            short_source = (
-                source.replace("GitHub Trending (All Daily)", "Trending · All")
-                .replace("GitHub Trending (Python Daily)", "Trending · Python")
-                .replace("GitHub Trending (TypeScript Daily)", "Trending · TS")
-                .replace("Hacker News (150+)", "Hacker News")
-            )
-            sections.append(f"**{short_source}**")
-            for item_title, item_url in items:
-                sections.append(f"- [{item_title}]({item_url})")
-            sections.append("")
+    # Write standalone mobile card web page for GitHub Pages / Cloudflare Pages
+    html_doc = _build_digest_html(title, date_full, ai_analysis, links_by_source)
+    docs_dir = Path("docs")
+    docs_dir.mkdir(parents=True, exist_ok=True)
+    (docs_dir / "index.html").write_text(html_doc, encoding="utf-8")
 
-    if not sections:
-        sections.append("今日无高价值技术更新。")
+    # Public URL (auto-works on GitHub Pages; can be overridden to Cloudflare Pages via DIGEST_PUBLIC_URL)
+    public_url = os.environ.get("DIGEST_PUBLIC_URL", "").strip() or "https://djbtt.github.io/tech-daily-digest/"
 
-    return title, "\n".join(sections).strip()
+    # Ultra-clean 3-part WeChat notification via ServerChan (no clutter, instant thumb tap to full card UI)
+    lines: list[str] = []
+    if core:
+        lines.extend([core, ""])
+
+    top_items = _parse_insight_items(rss_insights)[:3] if (rss_insights and "今日无高价值" not in rss_insights) else []
+    if top_items:
+        for i, (head, _) in enumerate(top_items, 1):
+            lines.append(f"{i}. {head}")
+        lines.append("")
+
+    lines.append(f"[👉 打开今日卡片日报]({public_url})")
+
+    short_summary = (core[:60] + "…" if len(core) > 60 else core) if core else f"精选 {sum(len(v) for v in links_by_source.values())} 条技术动态，点此阅读"
+    return title, "\n".join(lines).strip(), short_summary
 
 def send_to_generic_webhook(
     webhook_url: str,
@@ -1421,8 +1842,8 @@ def send_to_generic_webhook(
     # 日志前缀
     log_prefix = f"通用Webhook{account_label}" if account_label else "通用Webhook"
 
-    # 使用精简可读的 Markdown 日报排版（去除冗余统计与 emoji 堆砌）
-    digest_title, clean_md = _build_clean_digest_markdown(rss_items, ai_analysis)
+    # 生成独立手机卡片网页 (docs/index.html) + 极简微信通知摘要
+    digest_title, clean_md, short_summary = _build_digest_bundle(rss_items, ai_analysis)
     report_type = digest_title
     batches = [clean_md]
 
@@ -1455,6 +1876,9 @@ def send_to_generic_webhook(
             else:
                 # 默认格式
                 payload = {"title": report_type, "content": batch_content}
+
+            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
+                payload["short"] = short_summary
 
             response = requests.post(
                 webhook_url, headers=headers, json=payload, proxies=proxies, timeout=30
