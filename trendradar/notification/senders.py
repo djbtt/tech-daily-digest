@@ -1760,14 +1760,19 @@ def _build_digest_bundle(
             seen_urls.add(item_url)
             links_by_source.setdefault(source, []).append((item_title, item_url, time_display))
 
-    # Write standalone mobile card web page for GitHub Pages / Cloudflare Pages
+    # Write both latest (docs/index.html) and daily archive permalink (docs/YYYY-MM-DD.html)
+    date_slug = now.strftime("%Y-%m-%d")
+    ts_param = now.strftime("%H%M")
     html_doc = _build_digest_html(title, date_full, ai_analysis, links_by_source)
     docs_dir = Path("docs")
     docs_dir.mkdir(parents=True, exist_ok=True)
     (docs_dir / "index.html").write_text(html_doc, encoding="utf-8")
+    (docs_dir / f"{date_slug}.html").write_text(html_doc, encoding="utf-8")
 
-    # Public URL (auto-works on GitHub Pages; can be overridden to Cloudflare Pages via DIGEST_PUBLIC_URL)
-    public_url = os.environ.get("DIGEST_PUBLIC_URL", "").strip() or "https://djbtt.github.io/tech-daily-digest/"
+    # Base URL (auto-works on GitHub Pages; override to Cloudflare Pages via DIGEST_PUBLIC_URL)
+    base_url = (os.environ.get("DIGEST_PUBLIC_URL", "").strip() or "https://djbtt.github.io/tech-daily-digest/").rstrip("/")
+    # Unique daily URL prevents WeChat caching and keeps historical messages pointing to that day's issue
+    public_url = f"{base_url}/{date_slug}.html?v={ts_param}"
 
     # Ultra-clean 3-part WeChat notification via ServerChan (no clutter, instant thumb tap to full card UI)
     lines: list[str] = []
