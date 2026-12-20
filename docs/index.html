@@ -1,279 +1,766 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-date="2026-12-20">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>今日技术精选 · 12-20</title>
+<meta name="theme-color" content="#F6F5F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
+<title>今日技术 · 12-20</title>
 <style>
   :root {
-    --bg: #f4f5f7;
-    --surface: #ffffff;
-    --surface-subtle: #f8fafc;
-    --text: #0f172a;
-    --text-muted: #475569;
-    --text-dim: #94a3b8;
-    --border: #e2e8f0;
-    --primary: #2563eb;
-    --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .04);
+    color-scheme: light dark;
+    --bg: #F6F5F0;
+    --surface: #FFFFFF;
+    --surface-subtle: #EFEDE6;
+    --surface-radar: #FBF4F0;
+    --text: #1B1A17;
+    --text-muted: #4E4B44;
+    --text-dim: #6B675E;
+    --border: #E4E1D8;
+    --border-strong: #D2CEC2;
+    --shadow-card: 0 1px 2px rgba(27, 26, 23, .04);
+    --shadow-radar: 0 1px 3px rgba(169, 63, 40, .06);
+    --accent: #1F5B54;
+    --accent-soft: #E7F0EE;
+    --radar: #A93F28;
+    --radar-soft: #F5E5DF;
+    --radar-border: #E8C5BA;
+    --warn-text: #7D5414;
+    --warn-bg: #F6EFE2;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+      "HarmonyOS Sans SC", "MiSans", "Hiragino Sans GB", "Noto Sans CJK SC",
+      "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, "Cascadia Mono", Consolas, monospace;
+    --r-xs: 6px;
+    --r-sm: 10px;
+    --r-md: 14px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0b0f17;
-      --surface: #131a26;
-      --surface-subtle: #192231;
-      --text: #f1f5f9;
-      --text-muted: #cbd5e1;
-      --text-dim: #64748b;
-      --border: #243044;
-      --primary: #60a5fa;
-      --shadow: 0 1px 2px rgba(0, 0, 0, .35);
+      --bg: #161614;
+      --surface: #1F1F1C;
+      --surface-subtle: #272722;
+      --surface-radar: #261C19;
+      --text: #ECEAE3;
+      --text-muted: #B6B2A6;
+      --text-dim: #999488;
+      --border: #2F2E2A;
+      --border-strong: #403E38;
+      --shadow-card: none;
+      --shadow-radar: none;
+      --accent: #6EB5AC;
+      --accent-soft: #1D302D;
+      --radar: #E2856E;
+      --radar-soft: #3A2621;
+      --radar-border: #59362D;
+      --warn-text: #DFB56A;
+      --warn-bg: #31291B;
     }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body {
     margin: 0;
     padding: 0;
     background: var(--bg);
     color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-family: var(--font-sans);
     font-size: 15px;
     line-height: 1.65;
     -webkit-font-smoothing: antialiased;
   }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
   .wrap {
-    max-width: 680px;
+    max-width: 640px;
     margin: 0 auto;
-    padding: 20px 16px 48px;
+    padding:
+      calc(14px + env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      calc(36px + env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
   }
-  .header {
-    padding: 8px 2px 16px;
+  .notice {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    font-size: 13px;
+    line-height: 1.4;
   }
-  .eyebrow {
+  .notice.show { display: flex; }
+  .notice a {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    min-height: 32px;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: .04em;
-    color: var(--primary);
-    margin-bottom: 6px;
   }
-  .dot {
-    width: 7px; height: 7px; border-radius: 50%; background: var(--primary);
-    display: inline-block;
-  }
-  h1 {
-    margin: 0;
-    font-size: 26px;
-    line-height: 1.25;
-    letter-spacing: -0.02em;
-    font-weight: 700;
-  }
-  .meta {
-    margin-top: 6px;
-    font-size: 13px;
-    color: var(--text-dim);
-  }
-  .tldr {
-    background: linear-gradient(135deg, rgba(37, 99, 235, .10), rgba(14, 165, 233, .06));
-    border: 1px solid rgba(37, 99, 235, .18);
-    border-radius: 16px;
-    padding: 16px 18px;
-    margin-bottom: 22px;
-  }
-  .tldr-label {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .08em;
-    color: var(--primary);
-    margin-bottom: 6px;
-  }
-  .tldr p {
-    margin: 0;
-    font-size: 15px;
-    line-height: 1.65;
-    color: var(--text);
-  }
-  .section {
-    margin-top: 24px;
-  }
-  .section-title {
-    margin: 0 0 12px 2px;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: .04em;
-    color: var(--text-dim);
-    text-transform: uppercase;
-  }
-  .cards {
+  .masthead {
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
     gap: 12px;
+    min-height: 44px;
   }
-  .card {
+  .masthead-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+  }
+  .masthead-issue {
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--text-dim);
+    margin-left: 6px;
+  }
+  .archive-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .archive-btn:active { background: var(--surface-subtle); }
+  .status-bar {
+    margin: 2px 0 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-strong);
+    font-size: 13px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
     display: flex;
-    gap: 14px;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .radar-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--radar);
+    display: inline-block;
+    flex: 0 0 auto;
+  }
+  .section { margin-top: 24px; }
+  .section:first-of-type { margin-top: 0; }
+  .section-title {
+    margin: 0 0 10px 2px;
+    font-size: 13px;
+    line-height: 1.4;
+    font-weight: 600;
+    letter-spacing: .03em;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cards { display: flex; flex-direction: column; gap: 12px; }
+  .card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 16px;
-    box-shadow: var(--shadow);
+    border-radius: var(--r-md);
+    padding: 16px 16px 0;
+    box-shadow: var(--shadow-card);
+    min-width: 0;
   }
-  .card-idx {
-    flex: 0 0 auto;
-    font-size: 13px;
+  .radar-card {
+    background: var(--surface-radar);
+    border: 1px solid var(--radar-border);
+    border-top: 2px solid var(--radar);
+    box-shadow: var(--shadow-radar);
+  }
+  .fault-card {
+    background: var(--surface-radar);
+    border: 1px solid var(--radar-border);
+    border-top: 2px solid var(--radar);
+    border-radius: var(--r-md);
+    padding: 20px 18px;
+  }
+  .fault-title {
+    margin: 0 0 8px;
+    font-size: 17px;
     font-weight: 700;
+    color: var(--radar);
+  }
+  .fault-desc {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    min-width: 0;
+  }
+  .chips {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .src-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: var(--r-xs);
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .src-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--dot-l, #6B675E);
+    display: inline-block;
+    flex: 0 0 auto;
+  }
+  @media (prefers-color-scheme: dark) {
+    .src-dot { background: var(--dot-d, #A8A397); }
+  }
+  .radar-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: var(--r-xs);
+    background: var(--radar-soft);
+    color: var(--radar);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: var(--r-xs);
+    background: var(--surface-subtle);
+    color: var(--text-dim);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .tag-accent {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .item-time {
+    font-size: 12px;
+    color: var(--text-dim);
     font-variant-numeric: tabular-nums;
-    color: var(--primary);
-    background: rgba(37, 99, 235, .10);
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .card-title {
+    margin: 0;
+    font-size: 16.5px;
+    line-height: 1.42;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  .radar-card .card-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+  .card-title a {
+    text-decoration: none;
+    color: var(--text);
+  }
+  .card-title a:active { color: var(--accent); }
+  .repo-slug {
+    margin: 4px 0 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .radar-summary {
+    margin: 10px 0 0;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .kv-list {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0 0;
+  }
+  .kv {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 8px;
+    font-size: 14.5px;
+    line-height: 1.62;
+  }
+  .kv dt {
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 600;
+    padding-top: 3px;
+  }
+  .kv dd {
+    margin: 0;
+    color: var(--text-muted);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .radar-card .kv dt { color: var(--radar); }
+  .card-actions {
+    display: flex;
+    align-items: stretch;
+    margin: 14px -16px 0;
+    border-top: 1px solid var(--border);
+  }
+  .radar-card .card-actions { border-top-color: var(--radar-border); }
+  .action-open {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 14px 0 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    text-decoration: none;
+    color: var(--accent);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .radar-card .action-open { color: var(--radar); }
+  .action-open:active { background: var(--surface-subtle); border-bottom-left-radius: var(--r-md); }
+  .action-domain {
+    color: var(--text-dim);
+    font-weight: 400;
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 130px;
+  }
+  .action-copy {
+    flex: 0 0 auto;
+    min-width: 88px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: none;
+    border-left: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border-bottom-right-radius: var(--r-md);
+  }
+  .radar-card .action-copy { border-left-color: var(--radar-border); }
+  .action-copy.full {
+    flex: 1 1 auto;
+    border-left: none;
+    border-bottom-left-radius: var(--r-md);
+    color: var(--warn-text);
+    background: var(--warn-bg);
+    font-weight: 600;
+  }
+  .action-copy:active { background: var(--surface-subtle); }
+  .action-copy.copied {
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  .copy-fallback {
+    display: none;
+    padding: 8px 14px 12px;
+    border-top: 1px dashed var(--border);
+    background: var(--surface-subtle);
+    border-radius: 0 0 var(--r-md) var(--r-md);
+  }
+  .copy-fallback.show { display: block; }
+  .copy-fallback input {
+    width: 100%;
+    min-height: 38px;
+    padding: 6px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-xs);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .copy-fallback span {
+    display: block;
+    margin-top: 5px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .quiet-note {
+    margin: 14px 2px 0;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .more-drawer {
+    margin-top: 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: transparent;
+  }
+  .more-drawer summary {
+    list-style: none;
+    cursor: pointer;
+    min-height: 48px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .more-drawer summary::-webkit-details-marker { display: none; }
+  .more-count {
+    color: var(--text-dim);
+    font-size: 12.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .more-drawer[open] .chev { display: inline-block; transform: rotate(180deg); }
+  .more-list { border-top: 1px solid var(--border); }
+  .more-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    min-height: 52px;
+    text-decoration: none;
+    border-top: 1px solid var(--border);
+  }
+  .more-row:first-child { border-top: none; }
+  .more-row:active { background: var(--surface-subtle); }
+  .more-main { min-width: 0; flex: 1; }
+  .more-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .more-desc {
+    margin-top: 3px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .more-meta {
+    margin-top: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .more-arrow {
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+    padding-top: 2px;
+    flex: 0 0 auto;
+  }
+  .empty-state {
+    text-align: center;
+    padding: 36px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+  }
+  .empty-state p {
+    margin: 0 0 18px;
+    font-size: 15px;
+    color: var(--text-muted);
+  }
+  .empty-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .btn-pill.primary {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .pager {
+    margin-top: 28px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    overflow: hidden;
+  }
+  .pager a, .pager span {
+    min-height: 48px;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-top: 1px;
-  }
-  .card-body { min-width: 0; flex: 1; }
-  .card-title {
-    margin: 0;
-    font-size: 16px;
-    line-height: 1.45;
+    font-size: 13px;
     font-weight: 600;
-    color: var(--text);
-  }
-  .card-desc {
-    margin: 6px 0 0;
-    font-size: 14px;
-    line-height: 1.6;
+    text-decoration: none;
     color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    padding: 0 6px;
+    text-align: center;
   }
-  .notes {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 20px;
-  }
-  .note {
-    background: var(--surface);
+  .pager > * + * { border-left: 1px solid var(--border); }
+  .pager a:active { background: var(--surface-subtle); }
+  .pager .disabled { color: var(--text-dim); font-weight: 400; }
+  .warn-drawer {
+    margin-top: 16px;
     border: 1px solid var(--border);
-    border-left-width: 3px;
-    border-radius: 12px;
-    padding: 13px 15px;
-    box-shadow: var(--shadow);
+    border-radius: var(--r-sm);
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    font-size: 12.5px;
   }
-  .note-blue { border-left-color: #3b82f6; }
-  .note-amber { border-left-color: #f59e0b; }
-  .note-green { border-left-color: #10b981; }
-  .note-label {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--text-dim);
-    margin-bottom: 4px;
-  }
-  .note p {
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.6;
-    color: var(--text-muted);
-  }
-  .feed-group {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 14px 16px;
-    margin-bottom: 12px;
-    box-shadow: var(--shadow);
-  }
-  .feed-head {
+  .warn-drawer summary {
+    list-style: none;
+    cursor: pointer;
+    min-height: 40px;
+    padding: 0 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 8px;
   }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    font-size: 12px;
-    font-weight: 600;
-    color: #fff;
-    background: var(--accent, #2563eb);
-    padding: 3px 10px;
-    border-radius: 999px;
-  }
-  .feed-count {
+  .warn-drawer summary::-webkit-details-marker { display: none; }
+  .warn-drawer p { margin: 0; padding: 0 12px 10px; line-height: 1.5; }
+  footer {
+    margin-top: 20px;
+    text-align: center;
     font-size: 12px;
     color: var(--text-dim);
     font-variant-numeric: tabular-nums;
+    line-height: 1.6;
   }
-  .link-list {
-    display: flex;
-    flex-direction: column;
+  /* Archive page */
+  .search-box {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    margin: 4px 0 20px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14.5px;
   }
-  .link-row {
+  .month-title {
+    margin: 22px 0 8px 2px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .arch-list {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    overflow: hidden;
+  }
+  .arch-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 11px 0;
-    border-top: 1px solid var(--border);
-    color: var(--text);
+    min-height: 56px;
+    padding: 10px 14px;
     text-decoration: none;
+    border-top: 1px solid var(--border);
   }
-  .link-row:first-child { border-top: none; padding-top: 6px; }
-  .link-row:last-child { padding-bottom: 2px; }
-  .link-row:active { opacity: .65; }
-  .link-title {
-    font-size: 14.5px;
-    line-height: 1.45;
-    font-weight: 500;
-    flex: 1;
-    min-width: 0;
-    word-break: break-word;
-  }
-  .link-right {
-    flex: 0 0 auto;
-    display: inline-flex;
+  .arch-row:first-child { border-top: none; }
+  .arch-row:active { background: var(--surface-subtle); }
+  .arch-main { min-width: 0; flex: 1; }
+  .arch-date {
+    display: flex;
     align-items: center;
     gap: 6px;
+    font-size: 14.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+  .arch-kw {
+    margin-top: 2px;
+    font-size: 12.5px;
     color: var(--text-dim);
-    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .arrow {
-    color: var(--primary);
-    font-size: 14px;
-    font-weight: 600;
+  .arch-chev { color: var(--text-dim); font-size: 16px; flex: 0 0 auto; }
+  @media (max-width: 375px) {
+    .wrap {
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+    }
+    .card { padding: 14px 14px 0; }
+    .card-actions { margin: 12px -14px 0; }
+    .action-open { padding-left: 14px; }
+    .action-domain { max-width: 105px; }
+    .action-copy { min-width: 78px; padding: 0 10px; }
   }
-  .empty {
-    text-align: center;
-    padding: 40px 20px;
-    color: var(--text-muted);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
+  @media (min-width: 768px) {
+    .wrap { padding-top: 32px; padding-bottom: 56px; }
+    .card { padding: 20px 22px 0; }
+    .card-actions { margin: 16px -22px 0; }
+    .action-open { padding-left: 22px; }
+    .card-title { font-size: 17px; }
   }
-  footer {
-    margin-top: 28px;
-    text-align: center;
-    font-size: 12px;
-    color: var(--text-dim);
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
   }
 </style>
 </head>
 <body>
   <main class="wrap">
-    <header class="header">
-      <div class="eyebrow"><span class="dot"></span>TECH DAILY DIGEST</div>
-      <h1>2026年12月20日</h1>
-      <div class="meta">4 个技术源 · 精选 12 条高信噪比动态</div>
+    <div id="cache-notice" class="notice" role="status">
+      <span>当前可能为微信旧缓存</span>
+      <a href="./index.html">刷新最新 →</a>
+    </div>
+    <div id="old-issue-notice" class="notice" role="status">
+      <span>正在浏览 12月20日 往期</span>
+      <a href="./index.html">回今天 →</a>
+    </div>
+    <header class="masthead">
+      <h1 class="masthead-title">12月20日<span class="masthead-issue">周日 · 早刊</span></h1>
+      <a class="archive-btn" href="./archive.html">往期 ▸</a>
     </header>
-    <div class="tldr"><div class="tldr-label">今日主线</div><p>Anthropic的商业策略引发开发者社区强烈抵制，出现屏蔽流量和MITNC-1.0等针对性开源协议；同时GitHub Copilot接入Gemini Helium模型并下线部分旧模型。</p></div>
-    <section class="section"><h2 class="section-title">精选看点</h2><div class="cards"><article class="card">  <div class="card-idx">01</div>  <div class="card-body">    <h3 class="card-title">屏蔽Anthropic爬虫与流量（Hacker News/讨论）</h3>    <p class="card-desc">开发者热议如何在网站层面主动阻止Anthropic的网络流量。2. MIT + NO CLAUDE License (MITNC-1.0)（Hacker News/开源协议）：出现旨在限制特定AI公司调用的新型开源许可证。3. GitHub Copilot更新（GitHub Changelog/平台变更）：12月18日起废弃部分旧模型，并正式引入Gemini Helium模型。</p>  </div></article></div></section>
-    <div class="notes"><section class="note note-blue">  <div class="note-label">值得关注的变化</div>  <p>1. MITNC-1.0（开源协议）：限制代码被用于训练特定商业大模型的许可证尝试。2. google-gemini/gemini-skills：谷歌推出的Gemini相关开发技能库。</p></section><section class="note note-amber">  <div class="note-label">社区争议</div>  <p>开发者对Anthropic的API费率、科学自由限制及协议条款不满，社区出现屏蔽其流量和呼吁拒付高额API费用的情绪。</p></section><section class="note note-green">  <div class="note-label">行动建议</div>  <p>审查项目中对Anthropic API的重度依赖，评估API成本与替代方案；关注新兴的反AI抓取及定制开源许可证的合规风险。</p></section></div>
-    <section class="section"><h2 class="section-title">原文直达</h2><div class="feed-group">  <div class="feed-head">    <span class="pill" style="--accent:#9333ea">Changelog</span>    <span class="feed-count">2</span>  </div>  <div class="link-list"><a class="link-row" href="https://blog.github.com/changelog/2026-12-18-github-copilot-models-deprecated-on-december-18-2026/" target="_blank" rel="noopener noreferrer">  <span class="link-title">GitHub Copilot 模型将于 2026 年 12 月 18 日弃用</span>  <span class="link-right"><span class="item-time">12-19 03:18</span><span class="arrow">↗</span></span></a><a class="link-row" href="https://blog.github.com/changelog/2026-12-18-gemini-helium-in-github-copilot/" target="_blank" rel="noopener noreferrer">  <span class="link-title">GitHub Copilot 中的 Gemini Helium</span>  <span class="link-right"><span class="item-time">12-19 02:58</span><span class="arrow">↗</span></span></a></div></div><div class="feed-group">  <div class="feed-head">    <span class="pill" style="--accent:#16a34a">Trending</span>    <span class="feed-count">5</span>  </div>  <div class="link-list"><a class="link-row" href="https://github.com/google/GNM" target="_blank" rel="noopener noreferrer">  <span class="link-title">google/GNM</span>  <span class="link-right"><span class="arrow">↗</span></span></a><a class="link-row" href="https://github.com/google-gemini/gemini-skills" target="_blank" rel="noopener noreferrer">  <span class="link-title">google-gemini/gemini-skills</span>  <span class="link-right"><span class="arrow">↗</span></span></a><a class="link-row" href="https://github.com/HiveForensics-AI/knolo-core" target="_blank" rel="noopener noreferrer">  <span class="link-title">HiveForensics-AI/knolo-core</span>  <span class="link-right"><span class="arrow">↗</span></span></a><a class="link-row" href="https://github.com/0x4m4/hexstrike-ai" target="_blank" rel="noopener noreferrer">  <span class="link-title">0x4m4/hexstrike-ai</span>  <span class="link-right"><span class="arrow">↗</span></span></a><a class="link-row" href="https://github.com/NVIDIA/physicsnemo" target="_blank" rel="noopener noreferrer">  <span class="link-title">NVIDIA/physicsnemo</span>  <span class="link-right"><span class="arrow">↗</span></span></a></div></div><div class="feed-group">  <div class="feed-head">    <span class="pill" style="--accent:#f97316">Hacker News</span>    <span class="feed-count">4</span>  </div>  <div class="link-list"><a class="link-row" href="https://github.com/LEXUGE/robotic" target="_blank" rel="noopener noreferrer">  <span class="link-title">禁止 Anthropic 的流量访问您的网站</span>  <span class="link-right"><span class="item-time">12-20 20:37</span><span class="arrow">↗</span></span></a><a class="link-row" href="https://lukasschwab.me/blog/gen/dont-pay-claude-api-rates.html" target="_blank" rel="noopener noreferrer">  <span class="link-title">拒绝支付 Claude API 的高昂费用</span>  <span class="link-right"><span class="item-time">12-20 06:47</span><span class="arrow">↗</span></span></a><a class="link-row" href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener noreferrer">  <span class="link-title">MIT + NO CLAUDE 许可证 (MITNC-1.0)</span>  <span class="link-right"><span class="item-time">12-20 00:14</span><span class="arrow">↗</span></span></a><a class="link-row" href="https://twitter.com/mark_k/status/2134189805395120497" target="_blank" rel="noopener noreferrer">  <span class="link-title">Anthropic 正在成为科学自由的最大威胁之一</span>  <span class="link-right"><span class="item-time">12-19 22:06</span><span class="arrow">↗</span></span></a></div></div><div class="feed-group">  <div class="feed-head">    <span class="pill" style="--accent:#3776ab">Python</span>    <span class="feed-count">1</span>  </div>  <div class="link-list"><a class="link-row" href="https://github.com/rohitg00/ai-engineering-from-scratch" target="_blank" rel="noopener noreferrer">  <span class="link-title">rohitg00/ai-engineering-from-scratch</span>  <span class="link-right"><span class="arrow">↗</span></span></a></div></div></section>
+    <div class="status-bar"><span>5 个好玩/能用 · 今日无大事 · 约 2 分钟</span></div>
+    <section class="section">  <h2 class="section-title">今日好玩 / 能用</h2>  <div class="cards"><article class="card">  <div class="card-meta">    <div class="chips"><span class="src-chip" style="--dot-l:#5A5852;--dot-d:#AEABA1"><span class="src-dot" aria-hidden="true"></span>V2EX</span><span class="tag">效率</span><span class="tag">搜索</span></div>    <span class="item-time">12-20 22:29</span>  </div>  <h3 class="card-title"><a href="https://www.v2ex.com/t/1266108#reply0" rel="noopener noreferrer">兔搜：macOS与Windows本地全文检索工具</a></h3>    <dl class="kv-list"><div class="kv"><dt>是什么</dt><dd>支持PDF、Office、代码和本地OCR的跨平台全文检索引擎</dd></div><div class="kv"><dt>怎么玩</dt><dd>支持正则、近邻搜索、自然语言转筛选条件，并自带只读MCP服务供AI调用</dd></div></dl>  <div class="card-actions">  <a class="action-open" href="https://www.v2ex.com/t/1266108#reply0" rel="noopener noreferrer">阅读原文 <span class="action-domain">· v2ex.com</span> <span aria-hidden="true">↗</span></a>  <button type="button" class="action-copy" data-label="复制" data-url="https://www.v2ex.com/t/1266108#reply0" aria-live="polite">复制</button></div><div class="copy-fallback"><input type="text" readonly aria-label="原文链接"><span>长按上方网址复制到浏览器打开</span></div></article><article class="card">  <div class="card-meta">    <div class="chips"><span class="src-chip" style="--dot-l:#5A5852;--dot-d:#AEABA1"><span class="src-dot" aria-hidden="true"></span>V2EX</span><span class="tag tag-accent">自托管</span><span class="tag tag-accent">Docker</span></div>    <span class="item-time">12-20 03:06</span>  </div>  <h3 class="card-title"><a href="https://www.v2ex.com/t/1265993#reply2" rel="noopener noreferrer">FileCodeBox 文件快递柜：端到端加密极速传文件</a></h3>    <dl class="kv-list"><div class="kv"><dt>是什么</dt><dd>主打端到端加密、取件码即密钥的轻量文件与文字传输工具</dd></div><div class="kv"><dt>怎么玩</dt><dd>通过 Docker 一键部署到 NAS，浏览器内完成加解密，到期自动销毁</dd></div></dl>  <div class="card-actions">  <a class="action-open" href="https://www.v2ex.com/t/1265993#reply2" rel="noopener noreferrer">阅读原文 <span class="action-domain">· v2ex.com</span> <span aria-hidden="true">↗</span></a>  <button type="button" class="action-copy" data-label="复制" data-url="https://www.v2ex.com/t/1265993#reply2" aria-live="polite">复制</button></div><div class="copy-fallback"><input type="text" readonly aria-label="原文链接"><span>长按上方网址复制到浏览器打开</span></div></article><article class="card">  <div class="card-meta">    <div class="chips"><span class="src-chip" style="--dot-l:#4E4B44;--dot-d:#B6B2A6"><span class="src-dot" aria-hidden="true"></span>GitHub</span><span class="tag">开源工具</span><span class="tag tag-accent">自托管</span></div>      </div>  <h3 class="card-title"><a href="https://github.com/fastrepl/anarlog" rel="noopener noreferrer">anarlog：本地优先的开源 AI 会议纪要本</a></h3>  <p class="repo-slug">fastrepl/anarlog</p>  <dl class="kv-list"><div class="kv"><dt>是什么</dt><dd>替代 Granola 的本地优先、免会议 Bot 的私密会议记录工具</dd></div><div class="kv"><dt>怎么玩</dt><dd>基于本地 SQLite 存储，支持 BYOK (自带 Key)，保障隐私并免去向会议中拉机器人的尴尬</dd></div></dl>  <div class="card-actions">  <a class="action-open" href="https://github.com/fastrepl/anarlog" rel="noopener noreferrer">打开原文 <span class="action-domain">· github.com</span> <span aria-hidden="true">↗</span></a>  <button type="button" class="action-copy" data-label="复制" data-url="https://github.com/fastrepl/anarlog" aria-live="polite">复制</button></div><div class="copy-fallback"><input type="text" readonly aria-label="原文链接"><span>长按上方网址复制到浏览器打开</span></div></article><article class="card">  <div class="card-meta">    <div class="chips"><span class="src-chip" style="--dot-l:#5A5852;--dot-d:#AEABA1"><span class="src-dot" aria-hidden="true"></span>V2EX</span><span class="tag">CLI</span><span class="tag tag-accent">自托管</span></div>    <span class="item-time">12-20 17:03</span>  </div>  <h3 class="card-title"><a href="https://www.v2ex.com/t/1266073#reply2" rel="noopener noreferrer">pg-ha：内置 Raft 与 TCP 代理的 PostgreSQL 高可用方案</a></h3>    <dl class="kv-list"><div class="kv"><dt>是什么</dt><dd>零外部依赖、无需 etcd 和 HAProxy 的单二进制 PG 高可用工具</dd></div><div class="kv"><dt>怎么玩</dt><dd>每个节点一个进程，内置 Raft 共识与读写分离代理，提供自动故障转移和 REST API</dd></div></dl>  <div class="card-actions">  <a class="action-open" href="https://www.v2ex.com/t/1266073#reply2" rel="noopener noreferrer">阅读原文 <span class="action-domain">· v2ex.com</span> <span aria-hidden="true">↗</span></a>  <button type="button" class="action-copy" data-label="复制" data-url="https://www.v2ex.com/t/1266073#reply2" aria-live="polite">复制</button></div><div class="copy-fallback"><input type="text" readonly aria-label="原文链接"><span>长按上方网址复制到浏览器打开</span></div></article><article class="card">  <div class="card-meta">    <div class="chips"><span class="src-chip" style="--dot-l:#4E4B44;--dot-d:#B6B2A6"><span class="src-dot" aria-hidden="true"></span>GitHub</span><span class="tag">开源工具</span><span class="tag">CLI</span></div>      </div>  <h3 class="card-title"><a href="https://github.com/0x4m4/hexstrike-ai" rel="noopener noreferrer">HexStrike AI MCP Agents：将150+安全工具交由AI调度</a></h3>  <p class="repo-slug">0x4m4/hexstrike-ai</p>  <dl class="kv-list"><div class="kv"><dt>是什么</dt><dd>专为 AI 代理设计的网安渗透测试 MCP 服务器</dd></div><div class="kv"><dt>怎么玩</dt><dd>无缝桥接 Claude、GPT 等大模型，让 AI 能够自主运行 150 多个网络安全与漏洞扫描工具</dd></div></dl>  <div class="card-actions">  <a class="action-open" href="https://github.com/0x4m4/hexstrike-ai" rel="noopener noreferrer">打开原文 <span class="action-domain">· github.com</span> <span aria-hidden="true">↗</span></a>  <button type="button" class="action-copy" data-label="复制" data-url="https://github.com/0x4m4/hexstrike-ai" aria-live="polite">复制</button></div><div class="copy-fallback"><input type="text" readonly aria-label="原文链接"><span>长按上方网址复制到浏览器打开</span></div></article></div>  </section><details class="more-drawer">  <summary><span>顺手看看 · 另外 3 个有简介项目</span>  <span class="more-count"><span class="chev" aria-hidden="true">▾</span></span></summary>  <div class="more-list"><a class="more-row" href="https://www.appinn.com/immich/" rel="noopener noreferrer">  <div class="more-main">    <div class="more-title">Immich v4 大版本发布</div>    <div class="more-desc">高性能开源自托管相册迎来 4.0 更新，优化海量照片管理与体验</div>    <div class="more-meta" style="--dot-l:#9E4F3D;--dot-d:#DC9180">      <span class="src-dot" aria-hidden="true"></span>小众软件 · 12-18 23:25    </div>  </div>  <span class="more-arrow" aria-hidden="true">↗</span></a><a class="more-row" href="https://www.v2ex.com/t/1266080#reply0" rel="noopener noreferrer">  <div class="more-main">    <div class="more-title">墨截 mShot：macOS 原生高效截图与盯窗口工具</div>    <div class="more-desc">支持选区内直接标注，并能实时盯住日志或监控等局部窗口</div>    <div class="more-meta" style="--dot-l:#5A5852;--dot-d:#AEABA1">      <span class="src-dot" aria-hidden="true"></span>V2EX · 12-20 17:43    </div>  </div>  <span class="more-arrow" aria-hidden="true">↗</span></a><a class="more-row" href="https://www.v2ex.com/t/1265969#reply1" rel="noopener noreferrer">  <div class="more-main">    <div class="more-title">Reelay：115网盘开源影视助手</div>    <div class="more-desc">自动监听 TG 分享并按规则识别转存影视资源，保持目录整洁</div>    <div class="more-meta" style="--dot-l:#5A5852;--dot-d:#AEABA1">      <span class="src-dot" aria-hidden="true"></span>V2EX · 12-19 21:39    </div>  </div>  <span class="more-arrow" aria-hidden="true">↗</span></a></div></details>
+    <nav class="pager" aria-label="期号翻页"><span class="disabled">已是最早</span><a href="./archive.html">全部往期</a><span class="disabled">已是最新</span></nav>
     
-    <footer>更新于 2026-12-20 22:11 (CST) · 由 Gemini 筛选并去噪</footer>
+    <footer>生成于 22:44 CST · 已过滤融资/算力/股价/口水战</footer>
   </main>
+  <script>
+(function(){
+  function fallbackInput(btn, url){
+    var card = btn.closest('.card');
+    if (!card) return;
+    var box = card.querySelector('.copy-fallback');
+    if (!box) return;
+    box.classList.add('show');
+    var inp = box.querySelector('input');
+    if (inp) { inp.value = url; inp.focus(); inp.select(); }
+    btn.textContent = '请长按复制';
+  }
+  function markCopied(btn){
+    var orig = btn.getAttribute('data-label') || '复制';
+    btn.textContent = '已复制 ✓';
+    btn.classList.add('copied');
+    setTimeout(function(){ btn.textContent = orig; btn.classList.remove('copied'); }, 1800);
+  }
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest && e.target.closest('.action-copy');
+    if (!btn) return;
+    var url = btn.getAttribute('data-url') || '';
+    if (!url) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function(){ markCopied(btn); }, function(){
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.focus(); ta.select();
+          var ok = document.execCommand && document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (ok) markCopied(btn); else fallbackInput(btn, url);
+        } catch (err) { fallbackInput(btn, url); }
+      });
+    } else {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        var ok = document.execCommand && document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) markCopied(btn); else fallbackInput(btn, url);
+      } catch (err) { fallbackInput(btn, url); }
+    }
+  });
+  var root = document.documentElement;
+  var pageDate = root.getAttribute('data-date') || '';
+  if (pageDate) {
+    var d = new Date();
+    var pad = function(n){ return (n < 10 ? '0' : '') + n; };
+    var today = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    var path = (location.pathname || '');
+    var isDatedFile = /\d{4}-\d{2}-\d{2}\.html$/.test(path);
+    if (pageDate < today && !isDatedFile) {
+      var cb = document.getElementById('cache-notice');
+      if (cb) {
+        var link = cb.querySelector('a');
+        if (link) link.href = './index.html?t=' + Date.now();
+        cb.classList.add('show');
+      }
+    } else if (pageDate < today && isDatedFile) {
+      var ab = document.getElementById('old-issue-notice');
+      if (ab) ab.classList.add('show');
+    }
+  }
+})();
+</script>
 </body>
 </html>
