@@ -1,1 +1,279 @@
-<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>今日技术精选</title></head><body style='font-family:system-ui;padding:40px;text-align:center'><h2>正在生成首期日报…</h2></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>今日技术精选 · 12-20</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-subtle: #f8fafc;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-dim: #94a3b8;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-subtle: #192231;
+      --text: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-dim: #64748b;
+      --border: #243044;
+      --primary: #60a5fa;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .35);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 20px 16px 48px;
+  }
+  .header {
+    padding: 8px 2px 16px;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    color: var(--primary);
+    margin-bottom: 6px;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--primary);
+    display: inline-block;
+  }
+  h1 {
+    margin: 0;
+    font-size: 26px;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+  }
+  .meta {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .tldr {
+    background: linear-gradient(135deg, rgba(37, 99, 235, .10), rgba(14, 165, 233, .06));
+    border: 1px solid rgba(37, 99, 235, .18);
+    border-radius: 16px;
+    padding: 16px 18px;
+    margin-bottom: 22px;
+  }
+  .tldr-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    color: var(--primary);
+    margin-bottom: 6px;
+  }
+  .tldr p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--text);
+  }
+  .section {
+    margin-top: 24px;
+  }
+  .section-title {
+    margin: 0 0 12px 2px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+  .cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card {
+    display: flex;
+    gap: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+  .card-idx {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary);
+    background: rgba(37, 99, 235, .10);
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+  }
+  .card-body { min-width: 0; flex: 1; }
+  .card-title {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.45;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .card-desc {
+    margin: 6px 0 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-muted);
+  }
+  .notes {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .note {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left-width: 3px;
+    border-radius: 12px;
+    padding: 13px 15px;
+    box-shadow: var(--shadow);
+  }
+  .note-blue { border-left-color: #3b82f6; }
+  .note-amber { border-left-color: #f59e0b; }
+  .note-green { border-left-color: #10b981; }
+  .note-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+  .note p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-muted);
+  }
+  .feed-group {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+  .feed-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--accent, #2563eb);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .feed-count {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .link-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .link-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 0;
+    border-top: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .link-row:first-child { border-top: none; padding-top: 6px; }
+  .link-row:last-child { padding-bottom: 2px; }
+  .link-row:active { opacity: .65; }
+  .link-title {
+    font-size: 14.5px;
+    line-height: 1.45;
+    font-weight: 500;
+    flex: 1;
+    min-width: 0;
+    word-break: break-word;
+  }
+  .link-right {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-dim);
+    font-size: 12px;
+  }
+  .arrow {
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+  footer {
+    margin-top: 28px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="header">
+      <div class="eyebrow"><span class="dot"></span>TECH DAILY DIGEST</div>
+      <h1>2026年12月20日</h1>
+      <div class="meta">4 个技术源 · 精选 12 条高信噪比动态</div>
+    </header>
+    <div class="tldr"><div class="tldr-label">今日主线</div><p>Anthropic的商业策略引发开发者社区强烈抵制，出现屏蔽流量和MITNC-1.0等针对性开源协议；同时GitHub Copilot接入Gemini Helium模型并下线部分旧模型。</p></div>
+    <section class="section"><h2 class="section-title">精选看点</h2><div class="cards"><article class="card">  <div class="card-idx">01</div>  <div class="card-body">    <h3 class="card-title">屏蔽Anthropic爬虫与流量（Hacker News/讨论）</h3>    <p class="card-desc">开发者热议如何在网站层面主动阻止Anthropic的网络流量。2. MIT + NO CLAUDE License (MITNC-1.0)（Hacker News/开源协议）：出现旨在限制特定AI公司调用的新型开源许可证。3. GitHub Copilot更新（GitHub Changelog/平台变更）：12月18日起废弃部分旧模型，并正式引入Gemini Helium模型。</p>  </div></article></div></section>
+    <div class="notes"><section class="note note-blue">  <div class="note-label">值得关注的变化</div>  <p>1. MITNC-1.0（开源协议）：限制代码被用于训练特定商业大模型的许可证尝试。2. google-gemini/gemini-skills：谷歌推出的Gemini相关开发技能库。</p></section><section class="note note-amber">  <div class="note-label">社区争议</div>  <p>开发者对Anthropic的API费率、科学自由限制及协议条款不满，社区出现屏蔽其流量和呼吁拒付高额API费用的情绪。</p></section><section class="note note-green">  <div class="note-label">行动建议</div>  <p>审查项目中对Anthropic API的重度依赖，评估API成本与替代方案；关注新兴的反AI抓取及定制开源许可证的合规风险。</p></section></div>
+    <section class="section"><h2 class="section-title">原文直达</h2><div class="feed-group">  <div class="feed-head">    <span class="pill" style="--accent:#9333ea">Changelog</span>    <span class="feed-count">2</span>  </div>  <div class="link-list"><a class="link-row" href="https://blog.github.com/changelog/2026-12-18-github-copilot-models-deprecated-on-december-18-2026/" target="_blank" rel="noopener noreferrer">  <span class="link-title">GitHub Copilot 模型将于 2026 年 12 月 18 日弃用</span>  <span class="link-right"><span class="item-time">12-19 03:18</span><span class="arrow">↗</span></span></a><a class="link-row" href="https://blog.github.com/changelog/2026-12-18-gemini-helium-in-github-copilot/" target="_blank" rel="noopener noreferrer">  <span class="link-title">GitHub Copilot 中的 Gemini Helium</span>  <span class="link-right"><span class="item-time">12-19 02:58</span><span class="arrow">↗</span></span></a></div></div><div class="feed-group">  <div class="feed-head">    <span class="pill" style="--accent:#16a34a">Trending</span>    <span class="feed-count">5</span>  </div>  <div class="link-list"><a class="link-row" href="https://github.com/google/GNM" target="_blank" rel="noopener noreferrer">  <span class="link-title">google/GNM</span>  <span class="link-right"><span class="arrow">↗</span></span></a><a class="link-row" href="https://github.com/google-gemini/gemini-skills" target="_blank" rel="noopener noreferrer">  <span class="link-title">google-gemini/gemini-skills</span>  <span class="link-right"><span class="arrow">↗</span></span></a><a class="link-row" href="https://github.com/HiveForensics-AI/knolo-core" target="_blank" rel="noopener noreferrer">  <span class="link-title">HiveForensics-AI/knolo-core</span>  <span class="link-right"><span class="arrow">↗</span></span></a><a class="link-row" href="https://github.com/0x4m4/hexstrike-ai" target="_blank" rel="noopener noreferrer">  <span class="link-title">0x4m4/hexstrike-ai</span>  <span class="link-right"><span class="arrow">↗</span></span></a><a class="link-row" href="https://github.com/NVIDIA/physicsnemo" target="_blank" rel="noopener noreferrer">  <span class="link-title">NVIDIA/physicsnemo</span>  <span class="link-right"><span class="arrow">↗</span></span></a></div></div><div class="feed-group">  <div class="feed-head">    <span class="pill" style="--accent:#f97316">Hacker News</span>    <span class="feed-count">4</span>  </div>  <div class="link-list"><a class="link-row" href="https://github.com/LEXUGE/robotic" target="_blank" rel="noopener noreferrer">  <span class="link-title">禁止 Anthropic 的流量访问您的网站</span>  <span class="link-right"><span class="item-time">12-20 20:37</span><span class="arrow">↗</span></span></a><a class="link-row" href="https://lukasschwab.me/blog/gen/dont-pay-claude-api-rates.html" target="_blank" rel="noopener noreferrer">  <span class="link-title">拒绝支付 Claude API 的高昂费用</span>  <span class="link-right"><span class="item-time">12-20 06:47</span><span class="arrow">↗</span></span></a><a class="link-row" href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener noreferrer">  <span class="link-title">MIT + NO CLAUDE 许可证 (MITNC-1.0)</span>  <span class="link-right"><span class="item-time">12-20 00:14</span><span class="arrow">↗</span></span></a><a class="link-row" href="https://twitter.com/mark_k/status/2134189805395120497" target="_blank" rel="noopener noreferrer">  <span class="link-title">Anthropic 正在成为科学自由的最大威胁之一</span>  <span class="link-right"><span class="item-time">12-19 22:06</span><span class="arrow">↗</span></span></a></div></div><div class="feed-group">  <div class="feed-head">    <span class="pill" style="--accent:#3776ab">Python</span>    <span class="feed-count">1</span>  </div>  <div class="link-list"><a class="link-row" href="https://github.com/rohitg00/ai-engineering-from-scratch" target="_blank" rel="noopener noreferrer">  <span class="link-title">rohitg00/ai-engineering-from-scratch</span>  <span class="link-right"><span class="arrow">↗</span></span></a></div></div></section>
+    
+    <footer>更新于 2026-12-20 22:11 (CST) · 由 Gemini 筛选并去噪</footer>
+  </main>
+</body>
+</html>
