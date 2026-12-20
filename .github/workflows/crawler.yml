@@ -38,6 +38,12 @@ on:
     - cron: "30 0 * * *"
 
   workflow_dispatch:
+    inputs:
+      skip_push:
+        description: "仅更新网页不推微信（预览验收，不消耗 Server酱额度）"
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: crawler-v2-${{ github.ref_name }}
@@ -133,6 +139,7 @@ jobs:
           S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL }}
           S3_REGION: ${{ secrets.S3_REGION }}
           DIGEST_PUBLIC_URL: ${{ vars.DIGEST_PUBLIC_URL }}
+          SKIP_PUSH: ${{ inputs.skip_push || 'false' }}
           GITHUB_ACTIONS: true
         run: uv run python -m trendradar
 
@@ -147,7 +154,7 @@ jobs:
       # 配置教程详见 README「自动部署到 Cloudflare Pages」章节。
       # --------------------------------------------------------------------------------
 
-      - name: Publish mobile card digest (docs/index.html)
+      - name: Publish mobile card digest (docs/ and state/)
         if: success()
         run: |
           if [ ! -f docs/index.html ]; then
@@ -157,8 +164,11 @@ jobs:
           git config user.name "digest-bot"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add docs/
+          if [ -d state ]; then
+            git add state/
+          fi
           if git diff --staged --quiet; then
-            echo "Digest HTML unchanged."
+            echo "Digest HTML and state unchanged."
           else
             git commit -m "chore(digest): update daily mobile card page"
             git push
@@ -183,13 +193,13 @@ jobs:
       - name: Prepare Cloudflare Pages assets
         if: success() && steps.cf_check.outputs.enabled == 'true'
         run: |
-          if [ ! -f index.html ]; then
-            echo "❌ 未找到 index.html，请确认爬虫已生成网页报告"
+          if [ ! -f docs/index.html ]; then
+            echo "❌ 未找到 docs/index.html，请确认爬虫已生成网页报告"
             exit 1
           fi
           rm -rf cloudflare_dist
           mkdir -p cloudflare_dist
-          cp index.html cloudflare_dist/index.html
+          cp -r docs/. cloudflare_dist/
 
       - name: Deploy to Cloudflare Pages
         if: success() && steps.cf_check.outputs.enabled == 'true'

@@ -208,9 +208,6 @@ def send_to_feishu(
             }
 
         try:
-            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
-                payload["short"] = short_summary
-
             response = requests.post(
                 webhook_url, headers=headers, json=payload, proxies=proxies, timeout=30
             )
@@ -338,9 +335,6 @@ def send_to_dingtalk(
         }
 
         try:
-            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
-                payload["short"] = short_summary
-
             response = requests.post(
                 webhook_url, headers=headers, json=payload, proxies=proxies, timeout=30
             )
@@ -477,9 +471,6 @@ def send_to_wework(
         )
 
         try:
-            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
-                payload["short"] = short_summary
-
             response = requests.post(
                 webhook_url, headers=headers, json=payload, proxies=proxies, timeout=30
             )
@@ -604,9 +595,6 @@ def send_to_telegram(
         }
 
         try:
-            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
-                payload["short"] = short_summary
-
             response = requests.post(
                 url, headers=headers, json=payload, proxies=proxies, timeout=30
             )
@@ -933,9 +921,6 @@ def send_to_ntfy(
             current_headers["Title"] = f"{report_type_en} ({actual_batch_num}/{total_batches})"
 
         try:
-            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
-                payload["short"] = short_summary
-
             response = requests.post(
                 url,
                 headers=current_headers,
@@ -1127,9 +1112,6 @@ def send_to_bark(
         }
 
         try:
-            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
-                payload["short"] = short_summary
-
             response = requests.post(
                 api_endpoint,
                 json=payload,
@@ -1269,9 +1251,6 @@ def send_to_slack(
         payload = {"text": mrkdwn_content}
 
         try:
-            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
-                payload["short"] = short_summary
-
             response = requests.post(
                 webhook_url, headers=headers, json=payload, proxies=proxies, timeout=30
             )
@@ -1299,422 +1278,1196 @@ def send_to_slack(
 
 def _esc(text: str) -> str:
     import html as _html
-    return _html.escape(text or "", quote=True)
+    return _html.escape(str(text or ""), quote=True)
 
 
-def _source_meta(source: str) -> tuple[str, str]:
-    """Return (short_label, accent_hex) for a feed source."""
+_WEEKDAYS_ZH = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+_WECHAT_BLOCKED_DOMAINS = {"twitter.com", "x.com", "t.co"}
+_CN_READ_DOMAINS = {"appinn.com", "sspai.com", "v2ex.com", "hellogithub.com", "ruanyifeng.com"}
+
+
+def _source_meta(source: str) -> tuple[str, str, str]:
+    """返回 (短名, 浅色圆点色, 深色圆点色)，用于克制的中性来源徽记。"""
     s = (source or "").lower()
-    if "python" in s:
-        return "Python", "#3776ab"
-    if "typescript" in s:
-        return "TypeScript", "#3178c6"
-    if "trending" in s:
-        return "Trending", "#16a34a"
+    if "openai" in s:
+        return "OpenAI", "#1F5B54", "#6EB5AC"
+    if "google" in s and "ai" in s:
+        return "Google AI", "#3C6688", "#82B0D6"
     if "changelog" in s:
-        return "Changelog", "#9333ea"
-    if "blog" in s:
-        return "GitHub Blog", "#0f172a"
+        return "Changelog", "#6B588C", "#B2A1CE"
+    if "hn 300" in s or "300+" in s:
+        return "HN 300+", "#B86B2F", "#D99259"
+    if "show hn" in s:
+        return "Show HN", "#B86B2F", "#D99259"
     if "hacker news" in s:
-        return "Hacker News", "#f97316"
-    return (source or "RSS")[:14], "#64748b"
+        return "HN", "#B86B2F", "#D99259"
+    if "小众软件" in s or "appinn" in s:
+        return "小众软件", "#9E4F3D", "#DC9180"
+    if "少数派" in s or "sspai" in s:
+        return "少数派", "#A93F28", "#E2856E"
+    if "v2ex" in s:
+        return "V2EX", "#5A5852", "#AEABA1"
+    if "hellogithub" in s:
+        return "HelloGitHub", "#2F6F65", "#76B7AD"
+    if "selfh.st" in s or "selfhst" in s:
+        return "selfh.st", "#4A6274", "#8EAAC0"
+    if "阮一峰" in s or "ruanyifeng" in s:
+        return "阮一峰", "#7D5414", "#DFB56A"
+    if "trending" in s:
+        return "GitHub", "#4E4B44", "#B6B2A6"
+    if "python" in s:
+        return "Python", "#3C6688", "#82B0D6"
+    if "typescript" in s:
+        return "TypeScript", "#3C6688", "#82B0D6"
+    if "blog" in s:
+        return "GitHub Blog", "#4E4B44", "#B6B2A6"
+    return (source or "RSS")[:12], "#6B675E", "#A8A397"
 
 
-def _parse_insight_items(raw_text: str) -> list[tuple[str, str]]:
-    """Parse numbered lines like '1. 标题：说明' into (title, desc) pairs."""
-    import re as _re
-    items: list[tuple[str, str]] = []
-    for line in (raw_text or "").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        line = _re.sub(r"^\d+[\.、\)]\s*", "", line)
-        if "：" in line:
-            head, tail = line.split("：", 1)
-            items.append((head.strip(), tail.strip()))
-        elif ":" in line and len(line.split(":", 1)[0]) < 45:
-            head, tail = line.split(":", 1)
-            items.append((head.strip(), tail.strip()))
-        else:
-            items.append((line, ""))
-    return items
+def _short_domain(url: str, fallback: str = "") -> str:
+    """提取用于卡片按钮展示的短域名（不含 www.）。"""
+    if fallback:
+        return fallback
+    from urllib.parse import urlparse
+    try:
+        host = (urlparse(url).hostname or "").lower().strip()
+        return host[4:] if host.startswith("www.") else host
+    except Exception:
+        return ""
+
+
+def _is_wechat_blocked(domain: str) -> bool:
+    d = (domain or "").lower().strip()
+    return any(d == b or d.endswith("." + b) for b in _WECHAT_BLOCKED_DOMAINS)
+
+
+def _is_cn_read_domain(domain: str) -> bool:
+    d = (domain or "").lower().strip()
+    return any(d == c or d.endswith("." + c) for c in _CN_READ_DOMAINS)
+
+
+def _safe_url(url: str) -> str:
+    u = (url or "").strip()
+    return u if (u.startswith("http://") or u.startswith("https://")) else ""
+
+
+def _digest_css() -> str:
+    """暖纸墨色 / 深炭墨色双主题零依赖 CSS 设计系统（WCAG AA 全达标）。"""
+    return """
+  :root {
+    color-scheme: light dark;
+    --bg: #F6F5F0;
+    --surface: #FFFFFF;
+    --surface-subtle: #EFEDE6;
+    --surface-radar: #FBF4F0;
+    --text: #1B1A17;
+    --text-muted: #4E4B44;
+    --text-dim: #6B675E;
+    --border: #E4E1D8;
+    --border-strong: #D2CEC2;
+    --shadow-card: 0 1px 2px rgba(27, 26, 23, .04);
+    --shadow-radar: 0 1px 3px rgba(169, 63, 40, .06);
+    --accent: #1F5B54;
+    --accent-soft: #E7F0EE;
+    --radar: #A93F28;
+    --radar-soft: #F5E5DF;
+    --radar-border: #E8C5BA;
+    --warn-text: #7D5414;
+    --warn-bg: #F6EFE2;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+      "HarmonyOS Sans SC", "MiSans", "Hiragino Sans GB", "Noto Sans CJK SC",
+      "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, "Cascadia Mono", Consolas, monospace;
+    --r-xs: 6px;
+    --r-sm: 10px;
+    --r-md: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614;
+      --surface: #1F1F1C;
+      --surface-subtle: #272722;
+      --surface-radar: #261C19;
+      --text: #ECEAE3;
+      --text-muted: #B6B2A6;
+      --text-dim: #999488;
+      --border: #2F2E2A;
+      --border-strong: #403E38;
+      --shadow-card: none;
+      --shadow-radar: none;
+      --accent: #6EB5AC;
+      --accent-soft: #1D302D;
+      --radar: #E2856E;
+      --radar-soft: #3A2621;
+      --radar-border: #59362D;
+      --warn-text: #DFB56A;
+      --warn-bg: #31291B;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  .wrap {
+    max-width: 640px;
+    margin: 0 auto;
+    padding:
+      calc(14px + env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      calc(36px + env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+  }
+  .notice {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .notice.show { display: flex; }
+  .notice a {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .masthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+  }
+  .masthead-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+  }
+  .masthead-issue {
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--text-dim);
+    margin-left: 6px;
+  }
+  .archive-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .archive-btn:active { background: var(--surface-subtle); }
+  .status-bar {
+    margin: 2px 0 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-strong);
+    font-size: 13px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .radar-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--radar);
+    display: inline-block;
+    flex: 0 0 auto;
+  }
+  .section { margin-top: 24px; }
+  .section:first-of-type { margin-top: 0; }
+  .section-title {
+    margin: 0 0 10px 2px;
+    font-size: 13px;
+    line-height: 1.4;
+    font-weight: 600;
+    letter-spacing: .03em;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cards { display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: 16px 16px 0;
+    box-shadow: var(--shadow-card);
+    min-width: 0;
+  }
+  .radar-card {
+    background: var(--surface-radar);
+    border: 1px solid var(--radar-border);
+    border-top: 2px solid var(--radar);
+    box-shadow: var(--shadow-radar);
+  }
+  .fault-card {
+    background: var(--surface-radar);
+    border: 1px solid var(--radar-border);
+    border-top: 2px solid var(--radar);
+    border-radius: var(--r-md);
+    padding: 20px 18px;
+  }
+  .fault-title {
+    margin: 0 0 8px;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--radar);
+  }
+  .fault-desc {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    min-width: 0;
+  }
+  .chips {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .src-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: var(--r-xs);
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .src-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--dot-l, #6B675E);
+    display: inline-block;
+    flex: 0 0 auto;
+  }
+  @media (prefers-color-scheme: dark) {
+    .src-dot { background: var(--dot-d, #A8A397); }
+  }
+  .radar-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: var(--r-xs);
+    background: var(--radar-soft);
+    color: var(--radar);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: var(--r-xs);
+    background: var(--surface-subtle);
+    color: var(--text-dim);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .tag-accent {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .item-time {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .card-title {
+    margin: 0;
+    font-size: 16.5px;
+    line-height: 1.42;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  .radar-card .card-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+  .card-title a {
+    text-decoration: none;
+    color: var(--text);
+  }
+  .card-title a:active { color: var(--accent); }
+  .repo-slug {
+    margin: 4px 0 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .radar-summary {
+    margin: 10px 0 0;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .kv-list {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0 0;
+  }
+  .kv {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 8px;
+    font-size: 14.5px;
+    line-height: 1.62;
+  }
+  .kv dt {
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 600;
+    padding-top: 3px;
+  }
+  .kv dd {
+    margin: 0;
+    color: var(--text-muted);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .radar-card .kv dt { color: var(--radar); }
+  .card-actions {
+    display: flex;
+    align-items: stretch;
+    margin: 14px -16px 0;
+    border-top: 1px solid var(--border);
+  }
+  .radar-card .card-actions { border-top-color: var(--radar-border); }
+  .action-open {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 14px 0 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    text-decoration: none;
+    color: var(--accent);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .radar-card .action-open { color: var(--radar); }
+  .action-open:active { background: var(--surface-subtle); border-bottom-left-radius: var(--r-md); }
+  .action-domain {
+    color: var(--text-dim);
+    font-weight: 400;
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 130px;
+  }
+  .action-copy {
+    flex: 0 0 auto;
+    min-width: 88px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: none;
+    border-left: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border-bottom-right-radius: var(--r-md);
+  }
+  .radar-card .action-copy { border-left-color: var(--radar-border); }
+  .action-copy.full {
+    flex: 1 1 auto;
+    border-left: none;
+    border-bottom-left-radius: var(--r-md);
+    color: var(--warn-text);
+    background: var(--warn-bg);
+    font-weight: 600;
+  }
+  .action-copy:active { background: var(--surface-subtle); }
+  .action-copy.copied {
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  .copy-fallback {
+    display: none;
+    padding: 8px 14px 12px;
+    border-top: 1px dashed var(--border);
+    background: var(--surface-subtle);
+    border-radius: 0 0 var(--r-md) var(--r-md);
+  }
+  .copy-fallback.show { display: block; }
+  .copy-fallback input {
+    width: 100%;
+    min-height: 38px;
+    padding: 6px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-xs);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .copy-fallback span {
+    display: block;
+    margin-top: 5px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .quiet-note {
+    margin: 14px 2px 0;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .more-drawer {
+    margin-top: 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: transparent;
+  }
+  .more-drawer summary {
+    list-style: none;
+    cursor: pointer;
+    min-height: 48px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .more-drawer summary::-webkit-details-marker { display: none; }
+  .more-count {
+    color: var(--text-dim);
+    font-size: 12.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .more-drawer[open] .chev { display: inline-block; transform: rotate(180deg); }
+  .more-list { border-top: 1px solid var(--border); }
+  .more-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    min-height: 52px;
+    text-decoration: none;
+    border-top: 1px solid var(--border);
+  }
+  .more-row:first-child { border-top: none; }
+  .more-row:active { background: var(--surface-subtle); }
+  .more-main { min-width: 0; flex: 1; }
+  .more-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .more-desc {
+    margin-top: 3px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .more-meta {
+    margin-top: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .more-arrow {
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+    padding-top: 2px;
+    flex: 0 0 auto;
+  }
+  .empty-state {
+    text-align: center;
+    padding: 36px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+  }
+  .empty-state p {
+    margin: 0 0 18px;
+    font-size: 15px;
+    color: var(--text-muted);
+  }
+  .empty-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .btn-pill.primary {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .pager {
+    margin-top: 28px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    overflow: hidden;
+  }
+  .pager a, .pager span {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    padding: 0 6px;
+    text-align: center;
+  }
+  .pager > * + * { border-left: 1px solid var(--border); }
+  .pager a:active { background: var(--surface-subtle); }
+  .pager .disabled { color: var(--text-dim); font-weight: 400; }
+  .warn-drawer {
+    margin-top: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    font-size: 12.5px;
+  }
+  .warn-drawer summary {
+    list-style: none;
+    cursor: pointer;
+    min-height: 40px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .warn-drawer summary::-webkit-details-marker { display: none; }
+  .warn-drawer p { margin: 0; padding: 0 12px 10px; line-height: 1.5; }
+  footer {
+    margin-top: 20px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.6;
+  }
+  /* Archive page */
+  .search-box {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    margin: 4px 0 20px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14.5px;
+  }
+  .month-title {
+    margin: 22px 0 8px 2px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .arch-list {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    overflow: hidden;
+  }
+  .arch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    padding: 10px 14px;
+    text-decoration: none;
+    border-top: 1px solid var(--border);
+  }
+  .arch-row:first-child { border-top: none; }
+  .arch-row:active { background: var(--surface-subtle); }
+  .arch-main { min-width: 0; flex: 1; }
+  .arch-date {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+  .arch-kw {
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .arch-chev { color: var(--text-dim); font-size: 16px; flex: 0 0 auto; }
+  @media (max-width: 375px) {
+    .wrap {
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+    }
+    .card { padding: 14px 14px 0; }
+    .card-actions { margin: 12px -14px 0; }
+    .action-open { padding-left: 14px; }
+    .action-domain { max-width: 105px; }
+    .action-copy { min-width: 78px; padding: 0 10px; }
+  }
+  @media (min-width: 768px) {
+    .wrap { padding-top: 32px; padding-bottom: 56px; }
+    .card { padding: 20px 22px 0; }
+    .card-actions { margin: 16px -22px 0; }
+    .action-open { padding-left: 22px; }
+    .card-title { font-size: 17px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+"""
+
+
+def _digest_js() -> str:
+    """极轻原生 JS：三阶微信安全复制链接 + 往期/旧缓存提示。"""
+    return """
+(function(){
+  function fallbackInput(btn, url){
+    var card = btn.closest('.card');
+    if (!card) return;
+    var box = card.querySelector('.copy-fallback');
+    if (!box) return;
+    box.classList.add('show');
+    var inp = box.querySelector('input');
+    if (inp) { inp.value = url; inp.focus(); inp.select(); }
+    btn.textContent = '请长按复制';
+  }
+  function markCopied(btn){
+    var orig = btn.getAttribute('data-label') || '复制';
+    btn.textContent = '已复制 ✓';
+    btn.classList.add('copied');
+    setTimeout(function(){ btn.textContent = orig; btn.classList.remove('copied'); }, 1800);
+  }
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest && e.target.closest('.action-copy');
+    if (!btn) return;
+    var url = btn.getAttribute('data-url') || '';
+    if (!url) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function(){ markCopied(btn); }, function(){
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.focus(); ta.select();
+          var ok = document.execCommand && document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (ok) markCopied(btn); else fallbackInput(btn, url);
+        } catch (err) { fallbackInput(btn, url); }
+      });
+    } else {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        var ok = document.execCommand && document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) markCopied(btn); else fallbackInput(btn, url);
+      } catch (err) { fallbackInput(btn, url); }
+    }
+  });
+  var root = document.documentElement;
+  var pageDate = root.getAttribute('data-date') || '';
+  if (pageDate) {
+    var d = new Date();
+    var pad = function(n){ return (n < 10 ? '0' : '') + n; };
+    var today = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    var path = (location.pathname || '');
+    var isDatedFile = /\\d{4}-\\d{2}-\\d{2}\\.html$/.test(path);
+    if (pageDate < today && !isDatedFile) {
+      var cb = document.getElementById('cache-notice');
+      if (cb) {
+        var link = cb.querySelector('a');
+        if (link) link.href = './index.html?t=' + Date.now();
+        cb.classList.add('show');
+      }
+    } else if (pageDate < today && isDatedFile) {
+      var ab = document.getElementById('old-issue-notice');
+      if (ab) ab.classList.add('show');
+    }
+  }
+})();
+"""
+
+
+def _load_json_dict(path) -> dict:
+    try:
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        pass
+    return {}
+
+
+def _save_seen_urls(urls: list[str], date_slug: str, retention_days: int = 45) -> None:
+    """追加记录本次已推送 URL 并清理超过 retention_days 的旧记录。"""
+    from datetime import datetime, timedelta
+    from pathlib import Path
+
+    path = Path("state/seen_urls.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    seen = _load_json_dict(path)
+    cutoff = (datetime.strptime(date_slug, "%Y-%m-%d") - timedelta(days=retention_days)).strftime("%Y-%m-%d")
+    pruned = {
+        str(k).strip(): str(v).strip()
+        for k, v in seen.items()
+        if k and isinstance(v, str) and v >= cutoff
+    }
+    for u in urls:
+        u_clean = _safe_url(u)
+        if u_clean:
+            pruned[u_clean] = date_slug
+    path.write_text(json.dumps(pruned, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
+
+
+def _render_card_actions(url: str, domain: str) -> str:
+    safe_u = _esc(url)
+    short_d = _short_domain(url, domain)
+    if _is_wechat_blocked(short_d):
+        return (
+            f'<div class="card-actions">'
+            f'  <button type="button" class="action-copy full" data-label="复制链接（微信易拦截）" data-url="{safe_u}">复制链接（微信易拦截）</button>'
+            f'</div>'
+            f'<div class="copy-fallback"><input type="text" readonly aria-label="原文链接"><span>长按上方网址复制到浏览器打开</span></div>'
+        )
+    verb = "阅读原文" if _is_cn_read_domain(short_d) else "打开原文"
+    domain_html = f'<span class="action-domain">· {_esc(short_d)}</span>' if short_d else ""
+    return (
+        f'<div class="card-actions">'
+        f'  <a class="action-open" href="{safe_u}" rel="noopener noreferrer">{verb} {domain_html} <span aria-hidden="true">↗</span></a>'
+        f'  <button type="button" class="action-copy" data-label="复制" data-url="{safe_u}" aria-live="polite">复制</button>'
+        f'</div>'
+        f'<div class="copy-fallback"><input type="text" readonly aria-label="原文链接"><span>长按上方网址复制到浏览器打开</span></div>'
+    )
+
+
+def _render_src_chip(source: str) -> str:
+    label, dot_l, dot_d = _source_meta(source)
+    return (
+        f'<span class="src-chip" style="--dot-l:{dot_l};--dot-d:{dot_d}">'
+        f'<span class="src-dot" aria-hidden="true"></span>{_esc(label)}</span>'
+    )
 
 
 def _build_digest_html(
+    *,
     title: str,
-    date_full: str,
-    ai_analysis: Any,
-    links_by_source: dict[str, list[tuple[str, str, str]]],
+    date_slug: str,
+    date_label: str,
+    weekday: str,
+    updated_hm: str,
+    radar: list[dict],
+    picks: list[dict],
+    more: list[dict],
+    source_failed: int = 0,
+    source_total: int = 0,
+    fault_message: str = "",
+    prev_slug: str = "",
+    next_slug: str = "",
 ) -> str:
-    """Render a crisp, mobile-first TLDR/HelloGitHub-inspired HTML daily digest."""
-    def _get(obj: Any, key: str) -> str:
-        if obj is None:
-            return ""
-        val = obj.get(key, "") if isinstance(obj, dict) else getattr(obj, key, "")
-        return (val or "").strip()
+    """渲染零外部依赖、暖纸/深炭双主题的移动端独立技术日报 HTML。"""
+    n_radar = len(radar)
+    n_picks = len(picks)
+    n_total = n_radar + n_picks
 
-    core = _get(ai_analysis, "core_trends")
-    rss_insights = _get(ai_analysis, "rss_insights")
-    signals = _get(ai_analysis, "signals")
-    controversy = _get(ai_analysis, "sentiment_controversy")
-    outlook = _get(ai_analysis, "outlook_strategy")
+    # 顶栏状态条
+    if fault_message:
+        status_html = '<span class="radar-dot" aria-hidden="true"></span><span>今日抓取或筛选异常</span>'
+    elif n_total == 0:
+        status_html = '<span>今日无新玩具 · 没漏大事</span>'
+    else:
+        read_min = "约 2 分钟" if (n_total >= 4 or n_radar > 0) else "约 90 秒"
+        if n_radar > 0:
+            status_html = (
+                f'<span class="radar-dot" aria-hidden="true"></span>'
+                f'<span>{n_radar} 条重大 · {n_picks} 个好玩 · {read_min}</span>'
+            )
+        else:
+            status_html = f'<span>{n_picks} 个好玩/能用 · 今日无大事 · {read_min}</span>'
 
-    total_links = sum(len(v) for v in links_by_source.values())
-    source_count = len(links_by_source)
+    # 主内容区
+    sections: list[str] = []
+    if fault_message:
+        prev_btn = (
+            f'<a class="btn-pill primary" href="./{_esc(prev_slug)}.html">← 先看上一期</a>'
+            if prev_slug else ""
+        )
+        sections.append(
+            f'<section class="fault-card">'
+            f'  <h2 class="fault-title">今日抓取或筛选异常（不是没内容）</h2>'
+            f'  <p class="fault-desc">{_esc(fault_message[:220])}</p>'
+            f'  <div class="empty-actions">{prev_btn}<a class="btn-pill" href="./archive.html">全部往期</a></div>'
+            f'</section>'
+        )
+    else:
+        # Tier 1：重大发布雷达（为空时彻底不渲染 DOM）
+        if radar:
+            r_cards: list[str] = []
+            for item in radar:
+                url = _safe_url(item.get("url", ""))
+                if not url:
+                    continue
+                domain = item.get("domain", "") or _short_domain(url)
+                pub = (item.get("published") or "").strip()
+                time_html = f'<span class="item-time">{_esc(pub)}</span>' if pub else ""
+                summary = (item.get("summary") or "").strip()
+                impact = (item.get("impact") or "").strip()
+                summary_html = f'<p class="radar-summary">{_esc(summary)}</p>' if summary else ""
+                impact_html = (
+                    f'<dl class="kv-list"><div class="kv"><dt>影响</dt><dd>{_esc(impact)}</dd></div></dl>'
+                    if impact else ""
+                )
+                r_cards.append(
+                    f'<article class="card radar-card">'
+                    f'  <div class="card-meta">'
+                    f'    <div class="chips"><span class="radar-badge">重大发布</span>{_render_src_chip(item.get("source", ""))}</div>'
+                    f'    {time_html}'
+                    f'  </div>'
+                    f'  <h3 class="card-title"><a href="{_esc(url)}" rel="noopener noreferrer">{_esc(item.get("title", ""))}</a></h3>'
+                    f'  {summary_html}'
+                    f'  {impact_html}'
+                    f'  {_render_card_actions(url, domain)}'
+                    f'</article>'
+                )
+            if r_cards:
+                sections.append(
+                    f'<section class="section">'
+                    f'  <h2 class="section-title"><span class="radar-dot" aria-hidden="true"></span>重大发布雷达</h2>'
+                    f'  <div class="cards">{"".join(r_cards)}</div>'
+                    f'</section>'
+                )
 
-    highlight_cards: list[str] = []
-    if rss_insights and "今日无高价值" not in rss_insights:
-        for idx, (head, desc) in enumerate(_parse_insight_items(rss_insights), 1):
-            desc_html = f'<p class="card-desc">{_esc(desc)}</p>' if desc else ""
-            highlight_cards.append(
-                f'<article class="card">'
-                f'  <div class="card-idx">{idx:02d}</div>'
-                f'  <div class="card-body">'
-                f'    <h3 class="card-title">{_esc(head)}</h3>'
-                f'    {desc_html}'
-                f'  </div>'
-                f'</article>'
+        # Tier 2：今日好玩 / 能用
+        if picks:
+            p_cards: list[str] = []
+            for item in picks:
+                url = _safe_url(item.get("url", ""))
+                if not url:
+                    continue
+                domain = item.get("domain", "") or _short_domain(url)
+                pub = (item.get("published") or "").strip()
+                time_html = f'<span class="item-time">{_esc(pub)}</span>' if pub else ""
+                tag_chips = [_render_src_chip(item.get("source", ""))]
+                for tg in (item.get("tags") or [])[:2]:
+                    cls = "tag tag-accent" if any(k in tg for k in ("自托管", "Docker", "免费", "免公网")) else "tag"
+                    tag_chips.append(f'<span class="{cls}">{_esc(tg)}</span>')
+                repo = (item.get("repo") or "").strip()
+                repo_html = f'<p class="repo-slug">{_esc(repo)}</p>' if repo else ""
+                kv_rows: list[str] = []
+                if item.get("what_is_it"):
+                    kv_rows.append(f'<div class="kv"><dt>是什么</dt><dd>{_esc(item["what_is_it"])}</dd></div>')
+                if item.get("how_to_play"):
+                    kv_rows.append(f'<div class="kv"><dt>怎么玩</dt><dd>{_esc(item["how_to_play"])}</dd></div>')
+                kv_html = f'<dl class="kv-list">{"".join(kv_rows)}</dl>' if kv_rows else ""
+                p_cards.append(
+                    f'<article class="card">'
+                    f'  <div class="card-meta">'
+                    f'    <div class="chips">{"".join(tag_chips)}</div>'
+                    f'    {time_html}'
+                    f'  </div>'
+                    f'  <h3 class="card-title"><a href="{_esc(url)}" rel="noopener noreferrer">{_esc(item.get("title", ""))}</a></h3>'
+                    f'  {repo_html}'
+                    f'  {kv_html}'
+                    f'  {_render_card_actions(url, domain)}'
+                    f'</article>'
+                )
+            quiet_tail = (
+                f'<p class="quiet-note">今天有点安静，就这 {len(p_cards)} 个值得看。</p>'
+                if len(p_cards) <= 2 and not radar else ""
+            )
+            sections.append(
+                f'<section class="section">'
+                f'  <h2 class="section-title">今日好玩 / 能用</h2>'
+                f'  <div class="cards">{"".join(p_cards)}</div>'
+                f'  {quiet_tail}'
+                f'</section>'
             )
 
-    extra_blocks: list[str] = []
-    if signals and "暂无" not in signals:
-        extra_blocks.append(
-            f'<section class="note note-blue">'
-            f'  <div class="note-label">值得关注的变化</div>'
-            f'  <p>{_esc(signals)}</p>'
-            f'</section>'
-        )
-    if controversy and "暂无" not in controversy:
-        extra_blocks.append(
-            f'<section class="note note-amber">'
-            f'  <div class="note-label">社区争议</div>'
-            f'  <p>{_esc(controversy)}</p>'
-            f'</section>'
-        )
-    if outlook and "暂无" not in outlook:
-        extra_blocks.append(
-            f'<section class="note note-green">'
-            f'  <div class="note-label">行动建议</div>'
-            f'  <p>{_esc(outlook)}</p>'
-            f'</section>'
-        )
-
-    feed_sections: list[str] = []
-    for source, items in links_by_source.items():
-        label, color = _source_meta(source)
-        rows: list[str] = []
-        for item_title, item_url, time_display in items:
-            time_html = f'<span class="item-time">{_esc(time_display)}</span>' if time_display else ""
-            rows.append(
-                f'<a class="link-row" href="{_esc(item_url)}" target="_blank" rel="noopener noreferrer">'
-                f'  <span class="link-title">{_esc(item_title)}</span>'
-                f'  <span class="link-right">{time_html}<span class="arrow">↗</span></span>'
+        # 可选折叠区：顺手看看（只放有中文简介的补充项目）
+        more_rows: list[str] = []
+        for item in more:
+            url = _safe_url(item.get("url", ""))
+            one_liner = (item.get("one_liner") or "").strip()
+            if not url or not one_liner:
+                continue
+            label, dot_l, dot_d = _source_meta(item.get("source", ""))
+            pub = (item.get("published") or "").strip()
+            pub_part = f' · {_esc(pub)}' if pub else ""
+            more_rows.append(
+                f'<a class="more-row" href="{_esc(url)}" rel="noopener noreferrer">'
+                f'  <div class="more-main">'
+                f'    <div class="more-title">{_esc(item.get("title", ""))}</div>'
+                f'    <div class="more-desc">{_esc(one_liner)}</div>'
+                f'    <div class="more-meta" style="--dot-l:{dot_l};--dot-d:{dot_d}">'
+                f'      <span class="src-dot" aria-hidden="true"></span>{_esc(label)}{pub_part}'
+                f'    </div>'
+                f'  </div>'
+                f'  <span class="more-arrow" aria-hidden="true">↗</span>'
                 f'</a>'
             )
-        feed_sections.append(
-            f'<div class="feed-group">'
-            f'  <div class="feed-head">'
-            f'    <span class="pill" style="--accent:{color}">{_esc(label)}</span>'
-            f'    <span class="feed-count">{len(items)}</span>'
-            f'  </div>'
-            f'  <div class="link-list">{"".join(rows)}</div>'
-            f'</div>'
+        if more_rows:
+            sections.append(
+                f'<details class="more-drawer">'
+                f'  <summary><span>顺手看看 · 另外 {len(more_rows)} 个有简介项目</span>'
+                f'  <span class="more-count"><span class="chev" aria-hidden="true">▾</span></span></summary>'
+                f'  <div class="more-list">{"".join(more_rows)}</div>'
+                f'</details>'
+            )
+
+        # 全天 0 条达标空态
+        if not radar and not picks and not more_rows:
+            prev_btn = (
+                f'<a class="btn-pill primary" href="./{_esc(prev_slug)}.html">看上一期</a>'
+                if prev_slug else ""
+            )
+            sections.append(
+                f'<div class="empty-state">'
+                f'  <p>今天没淘到值得折腾的新东西，省下 3 分钟早点忙。</p>'
+                f'  <div class="empty-actions">{prev_btn}<a class="btn-pill" href="./archive.html">翻往期</a></div>'
+                f'</div>'
+            )
+
+    # 底部 48px 三栏翻页栏
+    prev_cell = (
+        f'<a href="./{_esc(prev_slug)}.html">← {_esc(prev_slug[5:])}</a>'
+        if prev_slug else '<span class="disabled">已是最早</span>'
+    )
+    next_cell = (
+        f'<a href="./{_esc(next_slug)}.html">{_esc(next_slug[5:])} →</a>'
+        if next_slug else '<span class="disabled">已是最新</span>'
+    )
+    pager_html = f'<nav class="pager" aria-label="期号翻页">{prev_cell}<a href="./archive.html">全部往期</a>{next_cell}</nav>'
+
+    # 部分源抓取失败（折叠放在页脚，绝不打断主阅读）
+    warn_html = ""
+    if source_failed > 0:
+        total_txt = f"/{source_total}" if source_total > 0 else ""
+        warn_html = (
+            f'<details class="warn-drawer">'
+            f'  <summary><span>⚠ {source_failed}{total_txt} 个源今天没拉到</span><span>详情 ▾</span></summary>'
+            f'  <p>其余信源已正常展示；抓取超时或对方 403 通常会在次日自动恢复。</p>'
+            f'</details>'
         )
 
-    tldr_html = (
-        f'<div class="tldr"><div class="tldr-label">今日主线</div><p>{_esc(core)}</p></div>'
-        if core else ""
-    )
-    highlights_html = (
-        f'<section class="section"><h2 class="section-title">精选看点</h2>'
-        f'<div class="cards">{"".join(highlight_cards)}</div></section>'
-        if highlight_cards else ""
-    )
-    empty_html = (
-        '<div class="empty">今日无高价值技术更新，省下 3 分钟写代码。</div>'
-        if not highlight_cards and not feed_sections else ""
-    )
+    return f"""<!doctype html>
+<html lang="zh-CN" data-date="{_esc(date_slug)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F6F5F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
+<title>{_esc(title)}</title>
+<style>{_digest_css()}</style>
+</head>
+<body>
+  <main class="wrap">
+    <div id="cache-notice" class="notice" role="status">
+      <span>当前可能为微信旧缓存</span>
+      <a href="./index.html">刷新最新 →</a>
+    </div>
+    <div id="old-issue-notice" class="notice" role="status">
+      <span>正在浏览 {_esc(date_label)} 往期</span>
+      <a href="./index.html">回今天 →</a>
+    </div>
+    <header class="masthead">
+      <h1 class="masthead-title">{_esc(date_label)}<span class="masthead-issue">{_esc(weekday)} · 早刊</span></h1>
+      <a class="archive-btn" href="./archive.html">往期 ▸</a>
+    </header>
+    <div class="status-bar">{status_html}</div>
+    {"".join(sections)}
+    {pager_html}
+    {warn_html}
+    <footer>生成于 {_esc(updated_hm)} CST · 已过滤融资/算力/股价/口水战</footer>
+  </main>
+  <script>{_digest_js()}</script>
+</body>
+</html>
+"""
 
-    from datetime import datetime, timezone, timedelta
-    updated_at = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
 
+def _build_archive_html(dates_desc: list[str], archive_meta: dict) -> str:
+    """构建纯静态往期归档页 docs/archive.html（按月倒序 + 10 行原生关键词筛选）。"""
+    months: dict[str, list[str]] = {}
+    for slug in dates_desc:
+        ym = slug[:7]
+        months.setdefault(ym, []).append(slug)
+
+    blocks: list[str] = []
+    for ym, slugs in months.items():
+        year, mon = ym.split("-")
+        rows: list[str] = []
+        for slug in slugs:
+            info = archive_meta.get(slug) if isinstance(archive_meta.get(slug), dict) else {}
+            wk = (info.get("weekday") or "").strip()
+            has_radar = bool(info.get("has_radar"))
+            kws = [str(k).strip() for k in (info.get("keywords") or []) if str(k).strip()]
+            kw_str = " · ".join(kws[:3]) if kws else "查看当日精选"
+            dot = '<span class="radar-dot" aria-label="含重大发布"></span>' if has_radar else ""
+            search_blob = f"{slug} {wk} {kw_str}".lower()
+            rows.append(
+                f'<a class="arch-row" href="./{_esc(slug)}.html" data-q="{_esc(search_blob)}">'
+                f'  <div class="arch-main">'
+                f'    <div class="arch-date"><span>{_esc(slug[5:])}</span><span style="font-weight:400;color:var(--text-dim)">{_esc(wk)}</span>{dot}</div>'
+                f'    <div class="arch-kw">{_esc(kw_str)}</div>'
+                f'  </div>'
+                f'  <span class="arch-chev" aria-hidden="true">›</span>'
+                f'</a>'
+            )
+        blocks.append(
+            f'<section class="arch-group">'
+            f'  <h2 class="month-title">{year} 年 {int(mon)} 月</h2>'
+            f'  <div class="arch-list">{"".join(rows)}</div>'
+            f'</section>'
+        )
+
+    body_html = "".join(blocks) if blocks else '<div class="empty-state"><p>暂无往期归档。</p></div>'
+    search_js = """
+(function(){
+  var inp = document.getElementById('arch-search');
+  if (!inp) return;
+  inp.addEventListener('input', function(){
+    var q = (inp.value || '').trim().toLowerCase();
+    var groups = document.querySelectorAll('.arch-group');
+    groups.forEach(function(g){
+      var vis = 0;
+      g.querySelectorAll('.arch-row').forEach(function(r){
+        var match = !q || (r.getAttribute('data-q') || '').indexOf(q) !== -1;
+        r.style.display = match ? '' : 'none';
+        if (match) vis++;
+      });
+      g.style.display = vis ? '' : 'none';
+    });
+  });
+})();
+"""
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>{_esc(title)}</title>
-<style>
-  :root {{
-    --bg: #f4f5f7;
-    --surface: #ffffff;
-    --surface-subtle: #f8fafc;
-    --text: #0f172a;
-    --text-muted: #475569;
-    --text-dim: #94a3b8;
-    --border: #e2e8f0;
-    --primary: #2563eb;
-    --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .04);
-  }}
-  @media (prefers-color-scheme: dark) {{
-    :root {{
-      --bg: #0b0f17;
-      --surface: #131a26;
-      --surface-subtle: #192231;
-      --text: #f1f5f9;
-      --text-muted: #cbd5e1;
-      --text-dim: #64748b;
-      --border: #243044;
-      --primary: #60a5fa;
-      --shadow: 0 1px 2px rgba(0, 0, 0, .35);
-    }}
-  }}
-  * {{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }}
-  body {{
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
-    font-size: 15px;
-    line-height: 1.65;
-    -webkit-font-smoothing: antialiased;
-  }}
-  .wrap {{
-    max-width: 680px;
-    margin: 0 auto;
-    padding: 20px 16px 48px;
-  }}
-  .header {{
-    padding: 8px 2px 16px;
-  }}
-  .eyebrow {{
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: .04em;
-    color: var(--primary);
-    margin-bottom: 6px;
-  }}
-  .dot {{
-    width: 7px; height: 7px; border-radius: 50%; background: var(--primary);
-    display: inline-block;
-  }}
-  h1 {{
-    margin: 0;
-    font-size: 26px;
-    line-height: 1.25;
-    letter-spacing: -0.02em;
-    font-weight: 700;
-  }}
-  .meta {{
-    margin-top: 6px;
-    font-size: 13px;
-    color: var(--text-dim);
-  }}
-  .tldr {{
-    background: linear-gradient(135deg, rgba(37, 99, 235, .10), rgba(14, 165, 233, .06));
-    border: 1px solid rgba(37, 99, 235, .18);
-    border-radius: 16px;
-    padding: 16px 18px;
-    margin-bottom: 22px;
-  }}
-  .tldr-label {{
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .08em;
-    color: var(--primary);
-    margin-bottom: 6px;
-  }}
-  .tldr p {{
-    margin: 0;
-    font-size: 15px;
-    line-height: 1.65;
-    color: var(--text);
-  }}
-  .section {{
-    margin-top: 24px;
-  }}
-  .section-title {{
-    margin: 0 0 12px 2px;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: .04em;
-    color: var(--text-dim);
-    text-transform: uppercase;
-  }}
-  .cards {{
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }}
-  .card {{
-    display: flex;
-    gap: 14px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 16px;
-    box-shadow: var(--shadow);
-  }}
-  .card-idx {{
-    flex: 0 0 auto;
-    font-size: 13px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: var(--primary);
-    background: rgba(37, 99, 235, .10);
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-top: 1px;
-  }}
-  .card-body {{ min-width: 0; flex: 1; }}
-  .card-title {{
-    margin: 0;
-    font-size: 16px;
-    line-height: 1.45;
-    font-weight: 600;
-    color: var(--text);
-  }}
-  .card-desc {{
-    margin: 6px 0 0;
-    font-size: 14px;
-    line-height: 1.6;
-    color: var(--text-muted);
-  }}
-  .notes {{
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 20px;
-  }}
-  .note {{
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-left-width: 3px;
-    border-radius: 12px;
-    padding: 13px 15px;
-    box-shadow: var(--shadow);
-  }}
-  .note-blue {{ border-left-color: #3b82f6; }}
-  .note-amber {{ border-left-color: #f59e0b; }}
-  .note-green {{ border-left-color: #10b981; }}
-  .note-label {{
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--text-dim);
-    margin-bottom: 4px;
-  }}
-  .note p {{
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.6;
-    color: var(--text-muted);
-  }}
-  .feed-group {{
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 14px 16px;
-    margin-bottom: 12px;
-    box-shadow: var(--shadow);
-  }}
-  .feed-head {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 8px;
-  }}
-  .pill {{
-    display: inline-flex;
-    align-items: center;
-    font-size: 12px;
-    font-weight: 600;
-    color: #fff;
-    background: var(--accent, #2563eb);
-    padding: 3px 10px;
-    border-radius: 999px;
-  }}
-  .feed-count {{
-    font-size: 12px;
-    color: var(--text-dim);
-    font-variant-numeric: tabular-nums;
-  }}
-  .link-list {{
-    display: flex;
-    flex-direction: column;
-  }}
-  .link-row {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 11px 0;
-    border-top: 1px solid var(--border);
-    color: var(--text);
-    text-decoration: none;
-  }}
-  .link-row:first-child {{ border-top: none; padding-top: 6px; }}
-  .link-row:last-child {{ padding-bottom: 2px; }}
-  .link-row:active {{ opacity: .65; }}
-  .link-title {{
-    font-size: 14.5px;
-    line-height: 1.45;
-    font-weight: 500;
-    flex: 1;
-    min-width: 0;
-    word-break: break-word;
-  }}
-  .link-right {{
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--text-dim);
-    font-size: 12px;
-  }}
-  .arrow {{
-    color: var(--primary);
-    font-size: 14px;
-    font-weight: 600;
-  }}
-  .empty {{
-    text-align: center;
-    padding: 40px 20px;
-    color: var(--text-muted);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-  }}
-  footer {{
-    margin-top: 28px;
-    text-align: center;
-    font-size: 12px;
-    color: var(--text-dim);
-  }}
-</style>
+<meta name="theme-color" content="#F6F5F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
+<title>往期归档 · 今日技术</title>
+<style>{_digest_css()}</style>
 </head>
 <body>
   <main class="wrap">
-    <header class="header">
-      <div class="eyebrow"><span class="dot"></span>TECH DAILY DIGEST</div>
-      <h1>{_esc(date_full)}</h1>
-      <div class="meta">{source_count} 个技术源 · 精选 {total_links} 条高信噪比动态</div>
+    <header class="masthead">
+      <h1 class="masthead-title">往期归档<span class="masthead-issue">共 {len(dates_desc)} 期</span></h1>
+      <a class="archive-btn" href="./index.html">回今天 →</a>
     </header>
-    {tldr_html}
-    {highlights_html}
-    {f'<div class="notes">{"".join(extra_blocks)}</div>' if extra_blocks else ''}
-    {f'<section class="section"><h2 class="section-title">原文直达</h2>{"".join(feed_sections)}</section>' if feed_sections else ''}
-    {empty_html}
-    <footer>更新于 {updated_at} (CST) · 由 Gemini 筛选并去噪</footer>
+    <input id="arch-search" class="search-box" type="search" placeholder="筛选关键词，如 NAS / Docker / 免费…" aria-label="筛选往期关键词">
+    {body_html}
+    <footer>纯静态归档 · 零追踪</footer>
   </main>
+  <script>{search_js}</script>
 </body>
 </html>
 """
@@ -1723,72 +2476,168 @@ def _build_digest_html(
 def _build_digest_bundle(
     rss_items: Optional[list],
     ai_analysis: Any,
-) -> tuple[str, str, str]:
-    """Generate mobile card HTML (saved to docs/index.html) and ultra-clean WeChat notification."""
+    report_data: Optional[Dict] = None,
+) -> tuple[str, str, str, list[str]]:
+    """生成独立手机卡片网页（docs/index.html + YYYY-MM-DD.html + archive.html）及极简微信推送。"""
     import os
+    import re as _re
     from datetime import datetime, timezone, timedelta
     from pathlib import Path
 
     cst = timezone(timedelta(hours=8))
     now = datetime.now(cst)
-    date_short = now.strftime("%m-%d")
-    date_full = now.strftime("%Y年%m月%d日")
-    title = f"今日技术精选 · {date_short}"
-
-    def _get(obj: Any, key: str) -> str:
-        if obj is None:
-            return ""
-        val = obj.get(key, "") if isinstance(obj, dict) else getattr(obj, key, "")
-        return (val or "").strip()
-
-    core = _get(ai_analysis, "core_trends")
-    rss_insights = _get(ai_analysis, "rss_insights")
-
-    links_by_source: dict[str, list[tuple[str, str, str]]] = {}
-    seen_urls: set[str] = set()
-    for group in (rss_items or []):
-        titles = group.get("titles", []) if isinstance(group, dict) else []
-        for item in titles:
-            if not isinstance(item, dict):
-                continue
-            item_title = (item.get("title") or "").strip()
-            item_url = (item.get("url") or item.get("mobile_url") or "").strip()
-            source = (item.get("source_name") or item.get("feed_name") or "RSS").strip()
-            time_display = (item.get("time_display") or "").strip()
-            if not item_title or not item_url or item_url in seen_urls:
-                continue
-            seen_urls.add(item_url)
-            links_by_source.setdefault(source, []).append((item_title, item_url, time_display))
-
-    # Write both latest (docs/index.html) and daily archive permalink (docs/YYYY-MM-DD.html)
     date_slug = now.strftime("%Y-%m-%d")
+    date_short = now.strftime("%m-%d")
+    date_label = f"{now.month}月{now.day}日"
+    weekday = _WEEKDAYS_ZH[now.weekday()]
+    updated_hm = now.strftime("%H:%M")
     ts_param = now.strftime("%H%M")
-    html_doc = _build_digest_html(title, date_full, ai_analysis, links_by_source)
+
+    # 读取 AI 双层结构化结果
+    def _attr(obj: Any, key: str, default: Any = None) -> Any:
+        if obj is None:
+            return default
+        return obj.get(key, default) if isinstance(obj, dict) else getattr(obj, key, default)
+
+    is_success = bool(_attr(ai_analysis, "success", False)) if ai_analysis is not None else False
+    is_skipped = bool(_attr(ai_analysis, "skipped", False)) if ai_analysis is not None else True
+    err_msg = str(_attr(ai_analysis, "error", "") or "").strip()
+
+    radar = list(_attr(ai_analysis, "radar", None) or []) if is_success else []
+    picks = list(_attr(ai_analysis, "picks", None) or []) if is_success else []
+    more = list(_attr(ai_analysis, "more", None) or []) if is_success else []
+    keywords = [str(k).strip() for k in (_attr(ai_analysis, "keywords", None) or []) if str(k).strip()] if is_success else []
+
+    fault_message = ""
+    if ai_analysis is not None and not is_success and not is_skipped:
+        fault_message = err_msg or "AI 返回结果异常，已拦截损坏内容。"
+
+    # 扫描真实存在的历史日期页（绝不盲目减 1 天导致 404）
     docs_dir = Path("docs")
     docs_dir.mkdir(parents=True, exist_ok=True)
+    date_pat = _re.compile(r"^(\d{4}-\d{2}-\d{2})\.html$")
+    existing_dates = sorted(
+        {m.group(1) for p in docs_dir.iterdir() if p.is_file() and (m := date_pat.match(p.name))}
+        | {date_slug}
+    )
+    idx = existing_dates.index(date_slug)
+    prev_slug = existing_dates[idx - 1] if idx > 0 else ""
+    next_slug = existing_dates[idx + 1] if idx < len(existing_dates) - 1 else ""
+
+    source_failed = int((report_data or {}).get("rss_source_failed") or 0)
+    source_total = int((report_data or {}).get("rss_source_total") or 0)
+
+    # 决定微信推送标题与预览文案
+    base_url = (
+        os.environ.get("DIGEST_PUBLIC_URL", "").strip()
+        or "https://djbtt.github.io/tech-daily-digest/"
+    ).rstrip("/")
+    public_url = f"{base_url}/{date_slug}.html?v={ts_param}"
+
+    if fault_message:
+        push_title = f"⚠️ [异常] 日报失败 · {date_short}"
+        short_summary = f"抓取或筛选异常（{fault_message[:32]}），点此查看"
+        desp_lines = [
+            f"[**→ 查看异常详情 / 往期日报**]({public_url})",
+            "",
+            f"错误摘要：{fault_message[:180]}",
+            "",
+            "---",
+            f"备用直链：\n{public_url}",
+        ]
+    elif not radar and not picks and not more:
+        push_title = f"今日静默 · {date_short}｜脚本正常无新玩具"
+        short_summary = "今天没淘到值得折腾的新东西，没漏大事"
+        desp_lines = [
+            f"[**→ 打开今日页面 / 翻往期**]({public_url})",
+            "",
+            "今天没淘到值得折腾的新东西，脚本正常运行、没漏重大发布。",
+            "",
+            "---",
+            f"备用直链：\n{public_url}",
+        ]
+    else:
+        kw_text = " / ".join(keywords[:3]) if keywords else " / ".join(
+            x.get("title", "")[:8] for x in (radar + picks)[:3] if x.get("title")
+        )
+        if radar:
+            lead = (radar[0].get("title") or "重大发布").strip()
+            if len(lead) > 14:
+                for sep in ("：", ":", "，", ","):
+                    if sep in lead:
+                        head = lead.split(sep, 1)[0].strip()
+                        if 4 <= len(head) <= 16:
+                            lead = head
+                            break
+                if len(lead) > 14:
+                    lead = lead[:13] + "…"
+            suffix = f" 等{len(radar)}件" if len(radar) > 1 else ""
+            push_title = f"🔴 [雷达] {lead}{suffix} · {date_short}"
+            short_summary = f"重大{len(radar)}条+好玩{len(picks)}条：{kw_text}"
+        else:
+            push_title = f"早间折腾 · {date_short}｜{len(picks)}个好玩工具"
+            short_summary = kw_text or f"{len(picks)} 个好玩/能用工具，点此阅读"
+
+        # 链接置顶！点开微信通知大拇指立刻能戳
+        desp_lines = [f"[**→ 打开今日卡片日报（约 2 分钟）**]({public_url})", ""]
+        if radar:
+            desp_lines.append("🔴 **重大发布**")
+            for item in radar:
+                t = (item.get("title") or "").strip()
+                imp = (item.get("impact") or "").strip()
+                line = f"- {t}" + (f"：{imp[:28]}" if imp else "")
+                desp_lines.append(line)
+            desp_lines.append("")
+        if picks:
+            desp_lines.append("🛠 **今日好玩 / 能用**")
+            for item in picks[:5]:
+                desp_lines.append(f"- {(item.get('title') or '').strip()}")
+            desp_lines.append("")
+        desp_lines.extend([
+            "---",
+            "备用直链（如上方按钮点不开可长按复制）：",
+            public_url,
+        ])
+
+    html_doc = _build_digest_html(
+        title=f"今日技术 · {date_short}",
+        date_slug=date_slug,
+        date_label=date_label,
+        weekday=weekday,
+        updated_hm=updated_hm,
+        radar=radar,
+        picks=picks,
+        more=more,
+        source_failed=source_failed,
+        source_total=source_total,
+        fault_message=fault_message,
+        prev_slug=prev_slug,
+        next_slug=next_slug,
+    )
     (docs_dir / "index.html").write_text(html_doc, encoding="utf-8")
     (docs_dir / f"{date_slug}.html").write_text(html_doc, encoding="utf-8")
 
-    # Base URL (auto-works on GitHub Pages; override to Cloudflare Pages via DIGEST_PUBLIC_URL)
-    base_url = (os.environ.get("DIGEST_PUBLIC_URL", "").strip() or "https://djbtt.github.io/tech-daily-digest/").rstrip("/")
-    # Unique daily URL prevents WeChat caching and keeps historical messages pointing to that day's issue
-    public_url = f"{base_url}/{date_slug}.html?v={ts_param}"
+    # 轻量归档索引（state/archive_meta.json + docs/archive.html）
+    meta_path = Path("state/archive_meta.json")
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    archive_meta = _load_json_dict(meta_path)
+    archive_meta[date_slug] = {
+        "weekday": weekday,
+        "has_radar": bool(radar),
+        "keywords": keywords[:3],
+        "count": len(radar) + len(picks),
+    }
+    meta_path.write_text(json.dumps(archive_meta, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
+    archive_html = _build_archive_html(list(reversed(existing_dates)), archive_meta)
+    (docs_dir / "archive.html").write_text(archive_html, encoding="utf-8")
 
-    # Ultra-clean 3-part WeChat notification via ServerChan (no clutter, instant thumb tap to full card UI)
-    lines: list[str] = []
-    if core:
-        lines.extend([core, ""])
+    delivered_urls = [
+        _safe_url(item.get("url", ""))
+        for item in (radar + picks + more)
+        if _safe_url(item.get("url", ""))
+    ]
+    return push_title, "\n".join(desp_lines).strip(), short_summary[:64], delivered_urls
 
-    top_items = _parse_insight_items(rss_insights)[:3] if (rss_insights and "今日无高价值" not in rss_insights) else []
-    if top_items:
-        for i, (head, _) in enumerate(top_items, 1):
-            lines.append(f"{i}. {head}")
-        lines.append("")
-
-    lines.append(f"[👉 打开今日卡片日报]({public_url})")
-
-    short_summary = (core[:60] + "…" if len(core) > 60 else core) if core else f"精选 {sum(len(v) for v in links_by_source.values())} 条技术动态，点此阅读"
-    return title, "\n".join(lines).strip(), short_summary
 
 def send_to_generic_webhook(
     webhook_url: str,
@@ -1813,95 +2662,93 @@ def send_to_generic_webhook(
     show_search_snippet: bool = False,
 ) -> bool:
     """
-    发送到通用 Webhook（支持分批发送，支持自定义 JSON 模板，支持热榜+RSS+联网搜索合并+独立展示区）
-
-    Args:
-        webhook_url: Webhook URL
-        payload_template: JSON 模板字符串，支持 {title} 和 {content} 占位符
-        report_data: 报告数据
-        report_type: 报告类型
-        update_info: 更新信息（可选）
-        proxy_url: 代理 URL（可选）
-        mode: 报告模式 (daily/current)
-        account_label: 账号标签（多账号时显示）
-        batch_size: 批次大小（字节）
-        batch_interval: 批次发送间隔（秒）
-        split_content_func: 内容分批函数
-        rss_items: RSS 统计条目列表（可选，用于合并推送）
-        rss_new_items: RSS 新增条目列表（可选，用于新增区块）
-        search_items: 联网搜索统计条目列表（可选）
-        search_new_items: 联网搜索新增条目列表（可选）
-        show_search_snippet: 是否在搜索结果下附带简短摘要
-
-    Returns:
-        bool: 发送是否成功
+    生成独立手机卡片网页（docs/index.html + YYYY-MM-DD.html + archive.html）并通过通用 Webhook / Server酱推送。
+    支持环境变量 SKIP_PUSH=true（仅更新网页，不发微信、不写 seen_urls.json）。
     """
+    import os
+
     if split_content_func is None:
         raise ValueError("split_content_func is required")
 
     headers = {"Content-Type": "application/json"}
-    proxies = None
-    if proxy_url:
-        proxies = {"http": proxy_url, "https": proxy_url}
-
-    # 日志前缀
+    proxies = {"http": proxy_url, "https": proxy_url} if proxy_url else None
     log_prefix = f"通用Webhook{account_label}" if account_label else "通用Webhook"
 
-    # 生成独立手机卡片网页 (docs/index.html) + 极简微信通知摘要
-    digest_title, clean_md, short_summary = _build_digest_bundle(rss_items, ai_analysis)
+    # 先生成网页与归档，再决定是否跳过推送（保证 skip_push 预览照常产出网页）
+    digest_title, clean_md, short_summary, delivered_urls = _build_digest_bundle(
+        rss_items, ai_analysis, report_data=report_data
+    )
     report_type = digest_title
-    batches = [clean_md]
 
+    skip_push = os.environ.get("SKIP_PUSH", "").strip().lower() in ("1", "true", "yes")
+    if skip_push:
+        print(f"{log_prefix}已开启 SKIP_PUSH=true：已生成网页与归档，跳过微信推送与 seen_urls 记录 [{report_type}]")
+        return True
+
+    batches = [clean_md]
     print(f"{log_prefix}消息分为 {len(batches)} 批次发送 [{report_type}]")
 
-    # 逐批发送
+    is_serverchan = "sctapi.ftqq.com" in (webhook_url or "")
+
     for i, batch_content in enumerate(batches, 1):
         content_size = len(batch_content.encode("utf-8"))
         print(
             f"发送{log_prefix}第 {i}/{len(batches)} 批次，大小：{content_size} 字节 [{report_type}]"
         )
-
         try:
-            # 构建 payload
             if payload_template:
-                # 简单的字符串替换
-                # 注意：content 可能包含 JSON 特殊字符，需要先转义
-                json_content = json.dumps(batch_content)[1:-1] # 去掉首尾引号
+                json_content = json.dumps(batch_content)[1:-1]
                 json_title = json.dumps(report_type)[1:-1]
-                
-                payload_str = payload_template.replace("{content}", json_content).replace("{title}", json_title)
-                
-                # 尝试解析为 JSON 对象以验证有效性
+                # 先替换 {title} 再替换 {content}，避免正文含字面量 {title} 被二次替换
+                payload_str = payload_template.replace("{title}", json_title).replace("{content}", json_content)
                 try:
                     payload = json.loads(payload_str)
                 except json.JSONDecodeError as e:
                     print(f"{log_prefix} JSON 模板解析失败: {e}")
-                    # 回退到默认格式
-                    payload = {"title": report_type, "content": batch_content}
+                    payload = {"title": report_type, "desp": batch_content} if is_serverchan else {"title": report_type, "content": batch_content}
             else:
-                # 默认格式
-                payload = {"title": report_type, "content": batch_content}
+                payload = {"title": report_type, "desp": batch_content} if is_serverchan else {"title": report_type, "content": batch_content}
 
-            if "sctapi.ftqq.com" in webhook_url and isinstance(payload, dict) and "short" not in payload:
+            if is_serverchan and isinstance(payload, dict) and "short" not in payload:
                 payload["short"] = short_summary
 
             response = requests.post(
                 webhook_url, headers=headers, json=payload, proxies=proxies, timeout=30
             )
-            
-            if response.status_code >= 200 and response.status_code < 300:
-                print(f"{log_prefix}第 {i}/{len(batches)} 批次发送成功 [{report_type}]")
-                if i < len(batches):
-                    time.sleep(batch_interval)
-            else:
+
+            if not (200 <= response.status_code < 300):
                 print(
                     f"{log_prefix}第 {i}/{len(batches)} 批次发送失败 [{report_type}]，状态码：{response.status_code}, 响应: {response.text}"
                 )
                 return False
+
+            # Server酱 Turbo 额度耗尽/Key 错误仍返回 HTTP 200，必须校验 JSON code == 0
+            if is_serverchan:
+                try:
+                    resp_json = response.json()
+                    code = resp_json.get("code")
+                    if code != 0:
+                        msg = resp_json.get("message") or resp_json.get("info") or response.text
+                        print(
+                            f"{log_prefix} Server酱业务失败 [{report_type}]，code={code}, message={msg}"
+                        )
+                        return False
+                except Exception as parse_err:
+                    print(f"{log_prefix} Server酱响应 JSON 校验失败: {parse_err}")
+                    return False
+
+            print(f"{log_prefix}第 {i}/{len(batches)} 批次发送成功 [{report_type}]")
+            if i < len(batches):
+                time.sleep(batch_interval)
         except Exception as e:
             print(f"{log_prefix}第 {i}/{len(batches)} 批次发送出错 [{report_type}]：{e}")
             return False
 
-    print(f"{log_prefix}所有 {len(batches)} 批次发送完成 [{report_type}]")
+    # 仅在非 skip_push 且推送确认成功后持久化已推送 URL
+    if delivered_urls:
+        from datetime import datetime, timezone, timedelta
+        date_slug = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+        _save_seen_urls(delivered_urls, date_slug)
 
+    print(f"{log_prefix}所有 {len(batches)} 批次发送完成 [{report_type}]")
     return True

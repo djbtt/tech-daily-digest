@@ -7,11 +7,73 @@ AI 分析器模块
 """
 
 import json
+import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable, Dict, List, NamedTuple, Optional
+from urllib.parse import urlparse
 
 from trendradar.ai.client import AIClient
 from trendradar.ai.prompt_loader import load_prompt_template
+
+SEEN_URLS_PATH = Path("state/seen_urls.json")
+RSS_SUMMARY_MAX_CHARS = 300
+
+
+def load_seen_urls(path: Path = SEEN_URLS_PATH) -> Dict[str, str]:
+    """读取已推送过的 URL 映射 {url: YYYY-MM-DD}，缺失或损坏时安全返回空字典。"""
+    try:
+        if not path.exists():
+            return {}
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            return {str(k).strip(): str(v).strip() for k, v in raw.items() if k}
+    except Exception as e:
+        print(f"[AI] 读取去重记录失败（忽略继续）: {e}")
+    return {}
+
+
+def _extract_domain(url: str) -> str:
+    """提取用于卡片按钮展示的短域名（去掉 www.）。"""
+    try:
+        host = (urlparse(url).hostname or "").lower().strip()
+        return host[4:] if host.startswith("www.") else host
+    except Exception:
+        return ""
+
+
+def _extract_github_repo(url: str) -> str:
+    """仅从标准 GitHub 仓库 URL 提取 owner/repo。"""
+    try:
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").lower()
+        if host != "github.com":
+            return ""
+        parts = [p for p in parsed.path.split("/") if p]
+        if len(parts) < 2:
+            return ""
+        owner, repo = parts[0], parts[1]
+        if owner.lower() in {
+            "topics", "explore", "trending", "features", "marketplace",
+            "collections", "sponsors", "orgs", "settings", "about", "blog",
+        }:
+            return ""
+        if repo.endswith(".git"):
+            repo = repo[:-4]
+        return f"{owner}/{repo}"
+    except Exception:
+        return ""
+
+
+def _clean_plain(value: Any, max_len: int = 0) -> str:
+    """清理模型文本里的多余空白、加粗星号与控制字符。"""
+    if value is None:
+        return ""
+    text = str(value).replace("**", "").strip()
+    text = re.sub(r"\s+", " ", text)
+    if max_len > 0 and len(text) > max_len:
+        text = text[: max_len - 1].rstrip() + "…"
+    return text
 
 
 def _coerce_analysis_text(value: Any) -> str:
@@ -42,6 +104,14 @@ class AIAnalysisResult:
     search_insights: str = ""            # 联网搜索专题研判
     outlook_strategy: str = ""           # 研判与策略建议
     standalone_summaries: Dict[str, str] = field(default_factory=dict)  # 独立展示区概括 {源ID: 概括}
+
+    # 新版双层结构化日报契约（由 Python 根据 rss_catalog 回填真实 URL/来源/时间）
+    radar: List[Dict[str, Any]] = field(default_factory=list)
+    picks: List[Dict[str, Any]] = field(default_factory=list)
+    more: List[Dict[str, Any]] = field(default_factory=list)
+    keywords: List[str] = field(default_factory=list)
+    rss_skipped_seen: int = 0
+    rss_source_names: List[str] = field(default_factory=list)
 
     # 基础元数据
     raw_response: str = ""               # 原始响应
@@ -77,6 +147,9 @@ class PreparedNewsContent(NamedTuple):
     search_content: str = ""
     search_total: int = 0
     search_analyzed: int = 0
+    rss_catalog: Dict[str, Dict[str, str]] = {}
+    rss_skipped_seen: int = 0
+    rss_source_names: List[str] = []
 
 
 class AIAnalyzer:
@@ -255,11 +328,24 @@ class AIAnalyzer:
                     retry_result.raw_response = response
                     result = retry_result
                 else:
-                    print("[AI] JSON 修复失败，使用原始文本兜底")
+                    print("[AI] JSON 修复失败，标记分析异常（拒绝推送损坏 JSON）")
+                    result.success = False
+                    if retry_result and retry_result.error:
+                        result.error = retry_result.error
 
-            # 如果配置未启用 RSS 分析，强制清空 AI 返回的 RSS 洞察
+            # 如果配置未启用 RSS 分析，强制清空 AI 返回的 RSS 洞察及双层结构
             if not self.include_rss:
                 result.rss_insights = ""
+                result.radar = []
+                result.picks = []
+                result.more = []
+                result.keywords = []
+            elif result.success and prepared.rss_catalog:
+                self._hydrate_structured_items(result, prepared.rss_catalog)
+            elif result.success and not prepared.rss_catalog:
+                result.radar = []
+                result.picks = []
+                result.more = []
 
             # 如果配置未启用联网搜索分析，强制清空 AI 返回的联网搜索研判
             if not self.include_web_search:
@@ -283,6 +369,8 @@ class AIAnalyzer:
             result.include_rss = self.include_rss
             result.include_web_search = self.include_web_search
             result.include_standalone = self.include_standalone
+            result.rss_skipped_seen = prepared.rss_skipped_seen
+            result.rss_source_names = list(prepared.rss_source_names)
             return result
         except Exception as e:
             error_type = type(e).__name__
@@ -370,7 +458,13 @@ class AIAnalyzer:
                 if news_count >= self.max_news:
                     break
 
-        # RSS 内容（仅在启用时构建）
+        # RSS 内容（仅在启用时构建）：过滤已推 URL、按 URL 去重、编 R1..Rn、透传摘要
+        rss_catalog: Dict[str, Dict[str, str]] = {}
+        rss_skipped_seen = 0
+        rss_source_names: List[str] = []
+        seen_source_set: set[str] = set()
+        seen_urls_hist = load_seen_urls()
+        seen_urls_run: set[str] = set()
         if self.include_rss and rss_stats:
             remaining = self.max_news - news_count
             for stat in rss_stats:
@@ -379,32 +473,60 @@ class AIAnalyzer:
                 word = stat.get("word", "")
                 titles = stat.get("titles", [])
                 if word and titles:
-                    rss_lines.append(f"\n**{word}** ({len(titles)}条)")
+                    group_lines: List[str] = []
                     for t in titles:
                         if not isinstance(t, dict):
                             continue
-                        title = t.get("title", "")
-                        if not title:
+                        title = (t.get("title") or "").strip()
+                        url = (t.get("url") or t.get("mobile_url") or "").strip()
+                        if not title or not url:
                             continue
-
-                        # 来源
-                        source = t.get("source_name", t.get("feed_name", ""))
-
-                        # 发布时间
-                        time_display = t.get("time_display", "")
-
-                        # 构建行：[来源] 标题 | 发布时间
-                        if source:
-                            line = f"- [{source}] {title}"
-                        else:
-                            line = f"- {title}"
-                        if time_display:
-                            line += f" | {time_display}"
-                        rss_lines.append(line)
+                        if not (url.startswith("http://") or url.startswith("https://")):
+                            continue
+                        if url in seen_urls_run:
+                            continue
+                        if url in seen_urls_hist:
+                            rss_skipped_seen += 1
+                            continue
+                        seen_urls_run.add(url)
 
                         rss_count += 1
+                        item_id = f"R{rss_count}"
+                        source = (t.get("source_name") or t.get("feed_name") or "RSS").strip()
+                        feed_id = (t.get("feed_id") or "").strip()
+                        time_display = (t.get("time_display") or "").strip()
+                        summary_raw = (t.get("summary") or "").strip()
+                        summary_clean = re.sub(r"\s+", " ", summary_raw)
+                        if len(summary_clean) > RSS_SUMMARY_MAX_CHARS:
+                            summary_clean = summary_clean[:RSS_SUMMARY_MAX_CHARS].rstrip() + "..."
+
+                        if source and source not in seen_source_set:
+                            seen_source_set.add(source)
+                            rss_source_names.append(source)
+
+                        rss_catalog[item_id] = {
+                            "item_id": item_id,
+                            "raw_title": title,
+                            "url": url,
+                            "source": source,
+                            "feed_id": feed_id,
+                            "published": time_display,
+                            "summary": summary_clean,
+                        }
+
+                        line = f"- [{item_id}] [{source}] {title}" if source else f"- [{item_id}] {title}"
+                        if time_display:
+                            line += f" | {time_display}"
+                        group_lines.append(line)
+                        if summary_clean:
+                            group_lines.append(f"  摘要：{summary_clean}")
+
                         if rss_count >= remaining:
                             break
+                    if group_lines:
+                        rss_lines.extend(group_lines)
+            if rss_skipped_seen:
+                print(f"[AI] 历史去重：跳过 {rss_skipped_seen} 条已推送过的 RSS 条目")
 
         # 联网搜索内容（仅在启用时构建）
         if self.include_web_search and search_stats:
@@ -475,7 +597,112 @@ class AIAnalyzer:
             search_content=search_content,
             search_total=search_total,
             search_analyzed=search_count,
+            rss_catalog=rss_catalog,
+            rss_skipped_seen=rss_skipped_seen,
+            rss_source_names=rss_source_names,
         )
+
+    def _hydrate_structured_items(
+        self,
+        result: AIAnalysisResult,
+        rss_catalog: Dict[str, Dict[str, str]],
+    ) -> None:
+        """用真实 rss_catalog 强覆盖 AI 返回的 item_id 对应元数据，杜绝 URL 幻觉与跨区重复。"""
+        used_urls: set[str] = set()
+        dropped_ids: List[str] = []
+
+        def _hydrate_list(raw_list: List[Dict[str, Any]], tier: str, limit: int) -> List[Dict[str, Any]]:
+            out: List[Dict[str, Any]] = []
+            for entry in raw_list or []:
+                if len(out) >= limit:
+                    break
+                if not isinstance(entry, dict):
+                    continue
+                item_id = str(entry.get("item_id") or "").strip()
+                meta = rss_catalog.get(item_id)
+                if not meta:
+                    if item_id:
+                        dropped_ids.append(item_id)
+                    continue
+                url = meta["url"]
+                if not (url.startswith("http://") or url.startswith("https://")) or url in used_urls:
+                    continue
+                title = _clean_plain(entry.get("title"), 48) or _clean_plain(meta["raw_title"], 64)
+                if not title:
+                    continue
+                used_urls.add(url)
+
+                raw_tags = entry.get("tags")
+                tags: List[str] = []
+                if isinstance(raw_tags, list):
+                    for tg in raw_tags:
+                        t_clean = _clean_plain(tg, 12)
+                        if t_clean and t_clean not in tags:
+                            tags.append(t_clean)
+                        if len(tags) >= 2:
+                            break
+
+                hydrated: Dict[str, Any] = {
+                    "item_id": item_id,
+                    "title": title,
+                    "raw_title": meta["raw_title"],
+                    "url": url,
+                    "source": meta["source"],
+                    "feed_id": meta["feed_id"],
+                    "published": meta["published"],
+                    "domain": _extract_domain(url),
+                    "repo": _extract_github_repo(url),
+                    "tags": tags,
+                }
+                if tier == "radar":
+                    hydrated["summary"] = _clean_plain(entry.get("summary"), 110)
+                    hydrated["impact"] = _clean_plain(entry.get("impact"), 80)
+                elif tier == "picks":
+                    hydrated["what_is_it"] = _clean_plain(entry.get("what_is_it"), 80)
+                    hydrated["how_to_play"] = _clean_plain(entry.get("how_to_play"), 100)
+                else:
+                    one_liner = _clean_plain(entry.get("one_liner"), 72)
+                    if not one_liner:
+                        # 严禁在「顺手看看」里塞无简介的裸仓名
+                        continue
+                    hydrated["one_liner"] = one_liner
+                out.append(hydrated)
+            return out
+
+        result.radar = _hydrate_list(result.radar, "radar", 2)
+        result.picks = _hydrate_list(result.picks, "picks", 6)
+        result.more = _hydrate_list(result.more, "more", 6)
+
+        if dropped_ids:
+            print(f"[AI] 防幻觉校验：丢弃不存在的 item_id -> {dropped_ids}")
+
+        # 清理 keywords（最多 3 个短词，缺失时从标题回填）
+        clean_kw: List[str] = []
+        for kw in (result.keywords or []):
+            k = _clean_plain(kw, 12)
+            if k and k not in clean_kw:
+                clean_kw.append(k)
+            if len(clean_kw) >= 3:
+                break
+        if not clean_kw:
+            for item in (result.radar + result.picks)[:3]:
+                short = _clean_plain(item["title"], 10).rstrip("…")
+                if short:
+                    clean_kw.append(short)
+        result.keywords = clean_kw
+
+        # 同步生成兼容旧 formatter.py 的简要纯文本字段（零改动 TrendRadar 原生 HTML 报告）
+        summary_parts: List[str] = []
+        if result.radar:
+            summary_parts.append(f"重大发布 {len(result.radar)} 条：" + "；".join(x["title"] for x in result.radar))
+        if result.picks:
+            summary_parts.append(f"好玩/能用 {len(result.picks)} 条：" + "；".join(x["title"] for x in result.picks[:3]))
+        result.core_trends = "。".join(summary_parts) if summary_parts else "今日无高价值更新"
+        lines = []
+        for idx, item in enumerate(result.picks, 1):
+            desc = " ".join(p for p in [item.get("what_is_it", ""), item.get("how_to_play", "")] if p)
+            lines.append(f"{idx}. {item['title']}：{desc}")
+        result.rss_insights = "\n".join(lines)
 
     def _call_ai(self, user_prompt: str) -> str:
         """调用 AI API（使用 LiteLLM）"""
@@ -688,9 +915,8 @@ class AIAnalyzer:
 
         json_str = json_str.strip()
         if not json_str:
-            result.error = "提取的 JSON 内容为空"
-            result.core_trends = response[:500] + "..." if len(response) > 500 else response
-            result.success = True
+            result.error = "JSON 解析错误: 提取的 JSON 内容为空"
+            result.success = False
             return result
 
         # 第一步：标准 JSON 解析
@@ -713,22 +939,35 @@ class AIAnalyzer:
             except Exception:
                 pass
 
-        # 两步都失败，记录错误（后续由 analyze 方法的重试机制处理）
-        if data is None:
+        # 两步都失败：标记 success=False，绝不把损坏的原始 JSON 推给用户
+        if not isinstance(data, dict):
             if parse_error:
                 error_context = json_str[max(0, parse_error.pos - 30):parse_error.pos + 30] if json_str and parse_error.pos else ""
                 result.error = f"JSON 解析错误 (位置 {parse_error.pos}): {parse_error.msg}"
                 if error_context:
                     result.error += f"，上下文: ...{error_context}..."
             else:
-                result.error = "JSON 解析失败"
-            # 兜底：使用已提取的 json_str（不含 markdown 标记），避免推送中出现 ```json
-            result.core_trends = json_str[:500] + "..." if len(json_str) > 500 else json_str
-            result.success = True
+                result.error = "JSON 解析错误: 返回结构不是 JSON 对象"
+            result.success = False
             return result
 
-        # 解析成功，提取字段
+        # 解析成功，提取双层结构化字段并严格校验
         try:
+            has_structured = any(isinstance(data.get(k), list) for k in ("radar", "picks", "more"))
+            if not has_structured:
+                result.error = "JSON 解析错误: 缺少 radar/picks/more 结构化数组"
+                result.success = False
+                return result
+
+            def _as_dict_list(val: Any) -> List[Dict[str, Any]]:
+                return [x for x in val if isinstance(x, dict)] if isinstance(val, list) else []
+
+            result.radar = _as_dict_list(data.get("radar", []))
+            result.picks = _as_dict_list(data.get("picks", []))
+            result.more = _as_dict_list(data.get("more", []))
+            raw_kw = data.get("keywords", [])
+            result.keywords = [str(x).strip() for x in raw_kw if isinstance(x, (str, int, float)) and str(x).strip()] if isinstance(raw_kw, list) else []
+
             result.core_trends = _coerce_analysis_text(data.get("core_trends", ""))
             result.sentiment_controversy = _coerce_analysis_text(data.get("sentiment_controversy", ""))
             result.signals = _coerce_analysis_text(data.get("signals", ""))
@@ -745,8 +984,7 @@ class AIAnalyzer:
 
             result.success = True
         except (KeyError, TypeError, AttributeError) as e:
-            result.error = f"字段提取错误: {type(e).__name__}: {e}"
-            result.core_trends = json_str[:500] + "..." if len(json_str) > 500 else json_str
-            result.success = True
+            result.error = f"JSON 解析错误: 字段提取异常 {type(e).__name__}: {e}"
+            result.success = False
 
         return result

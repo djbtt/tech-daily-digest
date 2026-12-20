@@ -265,8 +265,8 @@ class RSSParser:
         # 解码 HTML 实体
         text = html.unescape(text)
 
-        # 移除 HTML 标签
-        text = re.sub(r'<[^>]+>', '', text)
+        # 移除 HTML 标签（替换为空格，避免 <br>/</p> 导致词句粘连）
+        text = re.sub(r'<[^>]+>', ' ', text)
 
         # 移除多余空白
         text = re.sub(r'\s+', ' ', text)

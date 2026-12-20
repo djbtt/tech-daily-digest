@@ -127,29 +127,67 @@ rss:
   # - 正整数：覆盖全局设置，只推送此天数内的文章
   # - 0：禁用此频道的新鲜度过滤，推送所有文章
   feeds:
-    - id: "gh-trending-daily-all"
-      name: "GitHub Trending (All Daily)"
-      url: "https://mshibanami.github.io/GitHubTrendingRSS/daily/all.xml"
+    # ── Tier 1：重大发布雷达（只留真正重大版本/模型突破，无则隐藏） ──
+    - id: "openai-news"
+      name: "OpenAI News"
+      url: "https://openai.com/news/rss.xml"
+      max_age_days: 2
 
-    - id: "gh-trending-daily-python"
-      name: "GitHub Trending (Python Daily)"
-      url: "https://mshibanami.github.io/GitHubTrendingRSS/daily/python.xml"
-
-    - id: "gh-trending-daily-ts"
-      name: "GitHub Trending (TypeScript Daily)"
-      url: "https://mshibanami.github.io/GitHubTrendingRSS/daily/typescript.xml"
-
-    - id: "gh-blog"
-      name: "GitHub Blog"
-      url: "https://github.blog/feed/"
+    - id: "google-ai-blog"
+      name: "Google Blog AI"
+      url: "https://blog.google/technology/ai/rss/"
+      max_age_days: 2
 
     - id: "gh-changelog"
       name: "GitHub Changelog"
       url: "https://github.blog/changelog/feed/"
+      max_age_days: 2
 
-    - id: "hn-top-150"
-      name: "Hacker News (150+)"
-      url: "https://hnrss.org/frontpage?points=150"
+    - id: "hn-top-300"
+      name: "HN 300+"
+      url: "https://hnrss.org/frontpage?points=300"
+      max_age_days: 2
+
+    # ── Tier 2：今日好玩 / 能用（折腾玩家 / 实用派主菜） ──
+    - id: "appinn"
+      name: "小众软件"
+      url: "https://www.appinn.com/feed/"
+      max_age_days: 3
+
+    - id: "sspai"
+      name: "少数派"
+      url: "https://sspai.com/feed"
+      max_age_days: 3
+
+    - id: "v2ex-create"
+      name: "V2EX 创造者"
+      url: "https://www.v2ex.com/feed/create.xml"
+      max_age_days: 2
+
+    - id: "gh-trending-daily-all"
+      name: "GitHub Trending"
+      url: "https://mshibanami.github.io/GitHubTrendingRSS/daily/all.xml"
+      max_age_days: 2
+
+    - id: "hn-show-50"
+      name: "Show HN"
+      url: "https://hnrss.org/show?points=50"
+      max_age_days: 2
+
+    - id: "hellogithub"
+      name: "HelloGitHub"
+      url: "https://hellogithub.com/rss"
+      max_age_days: 7
+
+    - id: "selfhst"
+      name: "selfh.st"
+      url: "https://selfh.st/rss/"
+      max_age_days: 7
+
+    - id: "ruanyifeng"
+      name: "阮一峰博客"
+      url: "https://www.ruanyifeng.com/blog/atom.xml"
+      max_age_days: 7
 
     # 自定义源示例
     # - id: "custom-feed"
@@ -446,7 +484,7 @@ ai:
 
   timeout: 120                      # 请求超时（秒）
 
-  temperature: 1.0                  # 采样温度 (0.0-2.0)
+  temperature: 0.3                  # 采样温度 (0.0-2.0)，调低以稳定严格 JSON 结构输出
                                     # 注意：部分模型(如 gpt-5)可能要求必须为 1.0，否则会报错
 
   max_tokens: 5000                  # 最大生成 token 数
@@ -501,7 +539,7 @@ ai_analysis:
 # 对推送标题进行翻译，不包含 AI 分析的内容
 # ===============================================================
 ai_translation:
-  enabled: true                     # 是否启用翻译功能（true=启用, false=关闭）
+  enabled: false                    # 新版卡片直接由 Gemini 输出中文用途标题，关闭以省一轮 token 与耗时
   language: "中文"                   # 翻译目标语言（如 "English", "Korean", "法语"）
   prompt_file: "ai_translation_prompt.txt"   # 提示词文件（相对于 config 目录）
 
