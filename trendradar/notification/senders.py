@@ -1280,13 +1280,14 @@ def _build_clean_digest_markdown(
     rss_items: Optional[list],
     ai_analysis: Any,
 ) -> tuple[str, str]:
-    """Build a clean, readable Markdown daily tech digest for personal WeChat/ServerChan."""
+    """Build a mobile-first, scannable Markdown daily tech digest for WeChat/ServerChan."""
     from datetime import datetime, timezone, timedelta
 
     cst = timezone(timedelta(hours=8))
-    today = datetime.now(cst).strftime("%Y-%m-%d")
+    today = datetime.now(cst).strftime("%m-%d")
     title = f"今日技术精选 · {today}"
-    sections: list[str] = [f"# {title}", ""]
+    # Note: ServerChan already renders `title` as the page header, so avoid repeating H1 in body.
+    sections: list[str] = []
 
     def _get(obj: Any, key: str) -> str:
         if obj is None:
@@ -1304,24 +1305,31 @@ def _build_clean_digest_markdown(
         sections.extend([f"> {core}", ""])
 
     if rss_insights and "今日无高价值" not in rss_insights:
-        sections.extend(["---", "", "## 精选看点", ""])
+        sections.extend(["**精选看点**", ""])
         for line in rss_insights.splitlines():
             line = line.strip()
-            if line:
+            if not line:
+                continue
+            # Split "1. 标题：说明" into bold title + indented short line for easy thumb-scanning
+            if "：" in line:
+                head, tail = line.split("：", 1)
+                sections.append(f"**{head.strip()}**")
+                if tail.strip():
+                    sections.append(tail.strip())
+            else:
                 sections.append(line)
-                sections.append("")
+            sections.append("")
 
     if signals and "暂无" not in signals:
-        sections.extend(["## 值得关注的变化", "", signals, ""])
+        sections.extend(["**新工具 / 变化**", "", signals, ""])
 
     if controversy and "暂无" not in controversy:
-        sections.extend(["## 社区争议", "", controversy, ""])
+        sections.extend(["**社区争议**", "", controversy, ""])
 
     if outlook and "暂无" not in outlook:
-        sections.extend(["## 行动建议", "", outlook, ""])
+        sections.extend(["**行动建议**", "", outlook, ""])
 
-    # Clean source-grouped link list (no emoji soup, no brand-tag noise, no trailing rank numbers)
-    links_by_source: dict[str, list[tuple[str, str, str]]] = {}
+    links_by_source: dict[str, list[tuple[str, str]]] = {}
     seen_urls: set[str] = set()
     for group in (rss_items or []):
         titles = group.get("titles", []) if isinstance(group, dict) else []
@@ -1331,23 +1339,27 @@ def _build_clean_digest_markdown(
             item_title = (item.get("title") or "").strip()
             item_url = (item.get("url") or item.get("mobile_url") or "").strip()
             source = (item.get("source_name") or item.get("feed_name") or "RSS").strip()
-            time_display = (item.get("time_display") or "").strip()
             if not item_title or not item_url or item_url in seen_urls:
                 continue
             seen_urls.add(item_url)
-            links_by_source.setdefault(source, []).append((item_title, item_url, time_display))
+            links_by_source.setdefault(source, []).append((item_title, item_url))
 
     if links_by_source:
-        sections.extend(["---", "", "## 原文索引", ""])
+        sections.extend(["---", "", "**原文直达**", ""])
         for source, items in links_by_source.items():
-            sections.append(f"### {source}")
-            sections.append("")
-            for item_title, item_url, time_display in items:
-                meta = f" `{time_display}`" if time_display else ""
-                sections.append(f"- [{item_title}]({item_url}){meta}")
+            # Shorten verbose feed names for narrow phone screens
+            short_source = (
+                source.replace("GitHub Trending (All Daily)", "Trending · All")
+                .replace("GitHub Trending (Python Daily)", "Trending · Python")
+                .replace("GitHub Trending (TypeScript Daily)", "Trending · TS")
+                .replace("Hacker News (150+)", "Hacker News")
+            )
+            sections.append(f"**{short_source}**")
+            for item_title, item_url in items:
+                sections.append(f"- [{item_title}]({item_url})")
             sections.append("")
 
-    if len(sections) <= 2:
+    if not sections:
         sections.append("今日无高价值技术更新。")
 
     return title, "\n".join(sections).strip()
