@@ -18,5 +18,15 @@
       "Windows划词"
     ],
     "weekday": "周一"
+  },
+  "2026-12-22": {
+    "count": 6,
+    "has_radar": true,
+    "keywords": [
+      "自托管集群",
+      "资产净值",
+      "截图隐私保护"
+    ],
+    "weekday": "周二"
   }
 }
