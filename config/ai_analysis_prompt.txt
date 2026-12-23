@@ -24,7 +24,7 @@
 - 只能输出一个合法 JSON 对象，禁止 Markdown 代码块说明、禁止客套话、禁止在字段值里使用 `**` 加粗或 emoji。
 - **严禁输出或编造 `url`、`source`、`published`！** 你只能通过 `item_id`（例如 `"R1"`、`"R12"`）引用输入列表里真实存在的编号，程序会自动回填真实链接与来源。
 - 每条 `item_id` 在 `radar`、`picks`、`more` 之间不得重复。
-- 全部使用简洁自然的{language}（保留必要的技术名词如 Docker / NAS / CLI / MCP / FFmpeg）。
+- **标题与正文字段必须全部翻译成简洁自然的{language}！** 即使候选条目原文是英文（如 `Show HN: ...`、`GitHub Trending`），也**严禁**直接照搬英文标题，必须改写成读者一眼看懂的中文用途标题（仅保留必要的项目名或技术名词如 Docker / NAS / CLI / MCP / FFmpeg）。
 
 ## 字数与结构要求
 - `radar[]`: `{"item_id": "R3", "title": "直白中文标题(<=24字)", "summary": "核心发布内容与关键指标(<=70字)", "impact": "跟你手头工具/开发/免费额度的关系(<=55字)", "tags": ["官方发布"]}`
