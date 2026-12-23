@@ -19,6 +19,8 @@ from trendradar.ai.prompt_loader import load_prompt_template
 SEEN_URLS_PATH = Path("state/seen_urls.json")
 RSS_SUMMARY_MAX_CHARS = 300
 MAX_RSS_CANDIDATES_PER_FEED = 12
+FEED_CANDIDATE_CAPS = {"v2ex-create": 4}
+DEPRIORITIZED_FEEDS = {"v2ex-create"}
 MAX_OUTPUT_PER_SOURCE = {"radar": 1, "picks": 1, "more": 2}
 
 
@@ -460,7 +462,7 @@ class AIAnalyzer:
                 if news_count >= self.max_news:
                     break
 
-        # RSS 内容（仅在启用时构建）：过滤已推 URL、按 URL 去重、编 R1..Rn、透传摘要
+        # RSS 内容（仅在启用时构建）：过滤已推 URL、按 URL 去重、按来源分桶后轮询编排 R1..Rn、透传摘要
         rss_catalog: Dict[str, Dict[str, str]] = {}
         rss_skipped_seen = 0
         rss_source_names: List[str] = []
@@ -471,13 +473,14 @@ class AIAnalyzer:
         rss_skipped_cap = 0
         if self.include_rss and rss_stats:
             remaining = self.max_news - news_count
+            feed_buckets: Dict[str, List[Dict[str, str]]] = {}
+            # 第一遍：收集候选并按来源分桶（各自应用候选上限），暂不编号
             for stat in rss_stats:
-                if rss_count >= remaining:
+                if remaining <= 0:
                     break
                 word = stat.get("word", "")
                 titles = stat.get("titles", [])
                 if word and titles:
-                    group_lines: List[str] = []
                     for t in titles:
                         if not isinstance(t, dict):
                             continue
@@ -495,49 +498,73 @@ class AIAnalyzer:
                         source = (t.get("source_name") or t.get("feed_name") or "RSS").strip()
                         feed_id = (t.get("feed_id") or "").strip()
                         source_key = feed_id or source or "unknown"
-                        if MAX_RSS_CANDIDATES_PER_FEED > 0 and rss_feed_counts.get(source_key, 0) >= MAX_RSS_CANDIDATES_PER_FEED:
+                        feed_cap = FEED_CANDIDATE_CAPS.get(feed_id, MAX_RSS_CANDIDATES_PER_FEED)
+                        if feed_cap > 0 and rss_feed_counts.get(source_key, 0) >= feed_cap:
                             rss_skipped_cap += 1
                             continue
                         seen_urls_run.add(url)
                         rss_feed_counts[source_key] = rss_feed_counts.get(source_key, 0) + 1
 
-                        rss_count += 1
-                        item_id = f"R{rss_count}"
                         time_display = (t.get("time_display") or "").strip()
                         summary_raw = (t.get("summary") or "").strip()
                         summary_clean = re.sub(r"\s+", " ", summary_raw)
                         if len(summary_clean) > RSS_SUMMARY_MAX_CHARS:
                             summary_clean = summary_clean[:RSS_SUMMARY_MAX_CHARS].rstrip() + "..."
 
-                        if source and source not in seen_source_set:
-                            seen_source_set.add(source)
-                            rss_source_names.append(source)
-
-                        rss_catalog[item_id] = {
-                            "item_id": item_id,
-                            "raw_title": title,
+                        feed_buckets.setdefault(source_key, []).append({
+                            "title": title,
                             "url": url,
                             "source": source,
                             "feed_id": feed_id,
-                            "published": time_display,
+                            "time_display": time_display,
                             "summary": summary_clean,
-                        }
+                        })
 
-                        line = f"- [{item_id}] [{source}] {title}" if source else f"- [{item_id}] {title}"
-                        if time_display:
-                            line += f" | {time_display}"
-                        group_lines.append(line)
-                        if summary_clean:
-                            group_lines.append(f"  摘要：{summary_clean}")
+            # 第二遍：优先来源交替出队（R1、R2、R3 来自不同源），降级来源整段追加到末尾
+            priority_keys = [k for k in feed_buckets if k not in DEPRIORITIZED_FEEDS]
+            deprioritized_keys = [k for k in feed_buckets if k in DEPRIORITIZED_FEEDS]
+            ordered_items: List[Dict[str, str]] = []
+            max_bucket_len = max((len(feed_buckets[k]) for k in priority_keys), default=0)
+            for idx in range(max_bucket_len):
+                for key in priority_keys:
+                    bucket = feed_buckets[key]
+                    if idx < len(bucket):
+                        ordered_items.append(bucket[idx])
+            for key in deprioritized_keys:
+                ordered_items.extend(feed_buckets[key])
 
-                        if rss_count >= remaining:
-                            break
-                    if group_lines:
-                        rss_lines.extend(group_lines)
+            for meta in ordered_items:
+                if rss_count >= remaining:
+                    break
+                rss_count += 1
+                item_id = f"R{rss_count}"
+                source = meta["source"]
+
+                if source and source not in seen_source_set:
+                    seen_source_set.add(source)
+                    rss_source_names.append(source)
+
+                rss_catalog[item_id] = {
+                    "item_id": item_id,
+                    "raw_title": meta["title"],
+                    "url": meta["url"],
+                    "source": source,
+                    "feed_id": meta["feed_id"],
+                    "published": meta["time_display"],
+                    "summary": meta["summary"],
+                }
+
+                line = f"- [{item_id}] [{source}] {meta['title']}" if source else f"- [{item_id}] {meta['title']}"
+                if meta["time_display"]:
+                    line += f" | {meta['time_display']}"
+                rss_lines.append(line)
+                if meta["summary"]:
+                    rss_lines.append(f"  摘要：{meta['summary']}")
+
             if rss_skipped_seen:
                 print(f"[AI] 历史去重：跳过 {rss_skipped_seen} 条已推送过的 RSS 条目")
             if rss_skipped_cap:
-                print(f"[AI] 来源限流：跳过 {rss_skipped_cap} 条超额候选（单源上限 {MAX_RSS_CANDIDATES_PER_FEED}）")
+                print(f"[AI] 来源限流：跳过 {rss_skipped_cap} 条超额候选（默认上限 {MAX_RSS_CANDIDATES_PER_FEED}，覆盖 {FEED_CANDIDATE_CAPS}）")
 
         # 联网搜索内容（仅在启用时构建）
         if self.include_web_search and search_stats:
