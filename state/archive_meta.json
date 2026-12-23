@@ -28,5 +28,15 @@
       "截图隐私保护"
     ],
     "weekday": "周二"
+  },
+  "2026-12-23": {
+    "count": 6,
+    "has_radar": true,
+    "keywords": [
+      "Mac桌面独立",
+      "本地AI语音",
+      "P2P组网"
+    ],
+    "weekday": "周三"
   }
 }
