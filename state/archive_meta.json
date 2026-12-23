@@ -30,12 +30,12 @@
     "weekday": "周二"
   },
   "2026-12-23": {
-    "count": 2,
+    "count": 3,
     "has_radar": false,
     "keywords": [
-      "元数据清理",
-      "轻量堡垒机",
-      "多网盘同步"
+      "自托管相册",
+      "Markdown协同",
+      "本地推理引擎"
     ],
     "weekday": "周三"
   }
