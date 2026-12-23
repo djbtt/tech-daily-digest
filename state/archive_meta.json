@@ -30,12 +30,12 @@
     "weekday": "周二"
   },
   "2026-12-23": {
-    "count": 6,
-    "has_radar": true,
+    "count": 1,
+    "has_radar": false,
     "keywords": [
-      "Mac桌面独立",
-      "本地AI语音",
-      "P2P组网"
+      "本地隐私清理",
+      "自托管堡垒机",
+      "跨平台互传"
     ],
     "weekday": "周三"
   }
