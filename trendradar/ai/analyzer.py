@@ -18,6 +18,8 @@ from trendradar.ai.prompt_loader import load_prompt_template
 
 SEEN_URLS_PATH = Path("state/seen_urls.json")
 RSS_SUMMARY_MAX_CHARS = 300
+MAX_RSS_CANDIDATES_PER_FEED = 12
+MAX_OUTPUT_PER_SOURCE = {"radar": 1, "picks": 1, "more": 2}
 
 
 def load_seen_urls(path: Path = SEEN_URLS_PATH) -> Dict[str, str]:
@@ -465,6 +467,8 @@ class AIAnalyzer:
         seen_source_set: set[str] = set()
         seen_urls_hist = load_seen_urls()
         seen_urls_run: set[str] = set()
+        rss_feed_counts: Dict[str, int] = {}
+        rss_skipped_cap = 0
         if self.include_rss and rss_stats:
             remaining = self.max_news - news_count
             for stat in rss_stats:
@@ -488,12 +492,17 @@ class AIAnalyzer:
                         if url in seen_urls_hist:
                             rss_skipped_seen += 1
                             continue
+                        source = (t.get("source_name") or t.get("feed_name") or "RSS").strip()
+                        feed_id = (t.get("feed_id") or "").strip()
+                        source_key = feed_id or source or "unknown"
+                        if MAX_RSS_CANDIDATES_PER_FEED > 0 and rss_feed_counts.get(source_key, 0) >= MAX_RSS_CANDIDATES_PER_FEED:
+                            rss_skipped_cap += 1
+                            continue
                         seen_urls_run.add(url)
+                        rss_feed_counts[source_key] = rss_feed_counts.get(source_key, 0) + 1
 
                         rss_count += 1
                         item_id = f"R{rss_count}"
-                        source = (t.get("source_name") or t.get("feed_name") or "RSS").strip()
-                        feed_id = (t.get("feed_id") or "").strip()
                         time_display = (t.get("time_display") or "").strip()
                         summary_raw = (t.get("summary") or "").strip()
                         summary_clean = re.sub(r"\s+", " ", summary_raw)
@@ -527,6 +536,8 @@ class AIAnalyzer:
                         rss_lines.extend(group_lines)
             if rss_skipped_seen:
                 print(f"[AI] 历史去重：跳过 {rss_skipped_seen} 条已推送过的 RSS 条目")
+            if rss_skipped_cap:
+                print(f"[AI] 来源限流：跳过 {rss_skipped_cap} 条超额候选（单源上限 {MAX_RSS_CANDIDATES_PER_FEED}）")
 
         # 联网搜索内容（仅在启用时构建）
         if self.include_web_search and search_stats:
@@ -610,9 +621,12 @@ class AIAnalyzer:
         """用真实 rss_catalog 强覆盖 AI 返回的 item_id 对应元数据，杜绝 URL 幻觉与跨区重复。"""
         used_urls: set[str] = set()
         dropped_ids: List[str] = []
+        dropped_source_cap: List[str] = []
 
         def _hydrate_list(raw_list: List[Dict[str, Any]], tier: str, limit: int) -> List[Dict[str, Any]]:
             out: List[Dict[str, Any]] = []
+            source_counts: Dict[str, int] = {}
+            max_per_source = MAX_OUTPUT_PER_SOURCE.get(tier, 0)
             for entry in raw_list or []:
                 if len(out) >= limit:
                     break
@@ -626,6 +640,10 @@ class AIAnalyzer:
                     continue
                 url = meta["url"]
                 if not (url.startswith("http://") or url.startswith("https://")) or url in used_urls:
+                    continue
+                source_key = (meta.get("feed_id") or meta.get("source") or "").strip().lower()
+                if max_per_source > 0 and source_key and source_counts.get(source_key, 0) >= max_per_source:
+                    dropped_source_cap.append(f"{tier}:{item_id}({source_key})")
                     continue
                 title = _clean_plain(entry.get("title"), 48) or _clean_plain(meta["raw_title"], 64)
                 if not title:
@@ -666,6 +684,8 @@ class AIAnalyzer:
                         # 严禁在「顺手看看」里塞无简介的裸仓名
                         continue
                     hydrated["one_liner"] = one_liner
+                if source_key:
+                    source_counts[source_key] = source_counts.get(source_key, 0) + 1
                 out.append(hydrated)
             return out
 
@@ -675,6 +695,8 @@ class AIAnalyzer:
 
         if dropped_ids:
             print(f"[AI] 防幻觉校验：丢弃不存在的 item_id -> {dropped_ids}")
+        if dropped_source_cap:
+            print(f"[AI] 多样性限流：跳过超额同源条目 -> {dropped_source_cap}")
 
         # 清理 keywords（最多 3 个短词，缺失时从标题回填）
         clean_kw: List[str] = []
