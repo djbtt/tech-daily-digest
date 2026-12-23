@@ -23,6 +23,10 @@ FEED_CANDIDATE_CAPS = {"v2ex-create": 4}
 DEPRIORITIZED_FEEDS = {"v2ex-create"}
 MAX_OUTPUT_PER_SOURCE = {"radar": 1, "picks": 1, "more": 2}
 
+# 双路分选（中文池 / 英文池）：中文来源集合 + 单路输出上限（合并后为 2/6/6）
+CHINESE_FEEDS = {"appinn", "sspai", "v2ex-create", "ruanyifeng", "hellogithub"}
+DUAL_LANE_LIMITS = {"radar": 1, "picks": 3, "more": 3}
+
 
 def load_seen_urls(path: Path = SEEN_URLS_PATH) -> Dict[str, str]:
     """读取已推送过的 URL 映射 {url: YYYY-MM-DD}，缺失或损坏时安全返回空字典。"""
@@ -286,26 +290,28 @@ class AIAnalyzer:
                 keywords = [s.get("word", "") for s in search_stats if s.get("word")]
 
         # 使用安全的字符串替换，避免模板中其他花括号（如 JSON 示例）被误解析
-        user_prompt = self.user_prompt_template
-        user_prompt = user_prompt.replace("{report_mode}", report_mode)
-        user_prompt = user_prompt.replace("{report_type}", report_type)
-        user_prompt = user_prompt.replace("{current_time}", current_time)
-        user_prompt = user_prompt.replace("{news_count}", str(prepared.hotlist_total))
-        user_prompt = user_prompt.replace("{rss_count}", str(prepared.rss_total))
-        user_prompt = user_prompt.replace("{search_count}", str(prepared.search_total))
-        user_prompt = user_prompt.replace("{platforms}", ", ".join(platforms) if platforms else "多平台")
-        user_prompt = user_prompt.replace("{keywords}", ", ".join(keywords[:20]) if keywords else "无")
-        user_prompt = user_prompt.replace("{news_content}", prepared.news_content)
-        user_prompt = user_prompt.replace("{rss_content}", prepared.rss_content)
-        user_prompt = user_prompt.replace("{search_content}", prepared.search_content)
-        user_prompt = user_prompt.replace("{language}", self.language)
+        # 注意：{rss_count} / {rss_content} 先保留，双路分选时按中文池 / 英文池分别填充
+        lane_base_prompt = self.user_prompt_template
+        lane_base_prompt = lane_base_prompt.replace("{report_mode}", report_mode)
+        lane_base_prompt = lane_base_prompt.replace("{report_type}", report_type)
+        lane_base_prompt = lane_base_prompt.replace("{current_time}", current_time)
+        lane_base_prompt = lane_base_prompt.replace("{news_count}", str(prepared.hotlist_total))
+        lane_base_prompt = lane_base_prompt.replace("{search_count}", str(prepared.search_total))
+        lane_base_prompt = lane_base_prompt.replace("{platforms}", ", ".join(platforms) if platforms else "多平台")
+        lane_base_prompt = lane_base_prompt.replace("{keywords}", ", ".join(keywords[:20]) if keywords else "无")
+        lane_base_prompt = lane_base_prompt.replace("{news_content}", prepared.news_content)
+        lane_base_prompt = lane_base_prompt.replace("{search_content}", prepared.search_content)
+        lane_base_prompt = lane_base_prompt.replace("{language}", self.language)
 
         # 构建独立展示区内容
         standalone_content = ""
         standalone_count = 0
         if self.include_standalone and standalone_data:
             standalone_content, standalone_count = self._prepare_standalone_content(standalone_data)
-        user_prompt = user_prompt.replace("{standalone_content}", standalone_content)
+        lane_base_prompt = lane_base_prompt.replace("{standalone_content}", standalone_content)
+
+        # 单路提示词（整池 RSS）；双路分选时由各语言池的提示词覆盖
+        user_prompt = self._build_lane_prompt(lane_base_prompt, prepared.rss_content, prepared.rss_total)
 
         if self.debug:
             print("\n" + "=" * 80)
@@ -320,36 +326,141 @@ class AIAnalyzer:
 
         # 调用 AI API（使用 LiteLLM）
         try:
-            response = self._call_ai(user_prompt)
-            result = self._parse_response(response)
+            # ---- 双路分选：中文池 / 英文池各自独立调用，再交错合并 ----
+            zh_catalog = {
+                k: v for k, v in prepared.rss_catalog.items()
+                if (v.get("feed_id") or "").strip() in CHINESE_FEEDS
+            }
+            en_catalog = {
+                k: v for k, v in prepared.rss_catalog.items()
+                if (v.get("feed_id") or "").strip() not in CHINESE_FEEDS
+            }
+            dual_lane = bool(
+                self.include_rss and prepared.rss_catalog and zh_catalog and en_catalog
+            )
 
-            # JSON 解析失败时的重试兜底（仅重试一次）
-            if result.error and "JSON 解析错误" in result.error:
-                print(f"[AI] JSON 解析失败，尝试让 AI 修复...")
-                retry_result = self._retry_fix_json(response, result.error)
-                if retry_result and retry_result.success and not retry_result.error:
-                    print("[AI] JSON 修复成功")
-                    retry_result.raw_response = response
-                    result = retry_result
+            if dual_lane:
+                # 英文池
+                en_prompt = self._build_lane_prompt(
+                    lane_base_prompt, self._format_rss_lane(en_catalog), len(en_catalog)
+                )
+                print(f"[AI] 双路分选 - 英文池: {len(en_catalog)} 条")
+                try:
+                    en_res = self._run_single_ai_call(en_prompt)
+                except Exception as lane_err:
+                    en_res = AIAnalysisResult(
+                        success=False,
+                        error=f"{type(lane_err).__name__}: {lane_err}",
+                    )
+                if en_res.success:
+                    self._hydrate_structured_items(en_res, en_catalog, tier_limits=DUAL_LANE_LIMITS)
                 else:
-                    print("[AI] JSON 修复失败，标记分析异常（拒绝推送损坏 JSON）")
-                    result.success = False
-                    if retry_result and retry_result.error:
-                        result.error = retry_result.error
+                    print(f"[AI] 双路分选 - 英文池失败（忽略继续）: {en_res.error}")
 
-            # 如果配置未启用 RSS 分析，强制清空 AI 返回的 RSS 洞察及双层结构
-            if not self.include_rss:
-                result.rss_insights = ""
-                result.radar = []
-                result.picks = []
-                result.more = []
-                result.keywords = []
-            elif result.success and prepared.rss_catalog:
-                self._hydrate_structured_items(result, prepared.rss_catalog)
-            elif result.success and not prepared.rss_catalog:
-                result.radar = []
-                result.picks = []
-                result.more = []
+                # 中文池
+                zh_prompt = self._build_lane_prompt(
+                    lane_base_prompt, self._format_rss_lane(zh_catalog), len(zh_catalog)
+                )
+                print(f"[AI] 双路分选 - 中文池: {len(zh_catalog)} 条")
+                try:
+                    zh_res = self._run_single_ai_call(zh_prompt)
+                except Exception as lane_err:
+                    zh_res = AIAnalysisResult(
+                        success=False,
+                        error=f"{type(lane_err).__name__}: {lane_err}",
+                    )
+                if zh_res.success:
+                    self._hydrate_structured_items(zh_res, zh_catalog, tier_limits=DUAL_LANE_LIMITS)
+                else:
+                    print(f"[AI] 双路分选 - 中文池失败（忽略继续）: {zh_res.error}")
+
+                # 两路全失败才判定为失败
+                if not en_res.success and not zh_res.success:
+                    return AIAnalysisResult(
+                        success=False,
+                        error=(
+                            "双路分选全部失败 - 英文池: "
+                            f"{en_res.error or '未知错误'}；中文池: {zh_res.error or '未知错误'}"
+                        ),
+                    )
+
+                en_radar = en_res.radar if en_res.success else []
+                en_picks = en_res.picks if en_res.success else []
+                en_more = en_res.more if en_res.success else []
+                zh_radar = zh_res.radar if zh_res.success else []
+                zh_picks = zh_res.picks if zh_res.success else []
+                zh_more = zh_res.more if zh_res.success else []
+
+                result = AIAnalysisResult(success=True)
+                used_urls: set[str] = set()
+                result.radar = self._interleave_items(en_radar, zh_radar, 2, used_urls)
+                result.picks = self._interleave_items(en_picks, zh_picks, 6, used_urls)
+                result.more = self._interleave_items(en_more, zh_more, 6, used_urls)
+
+                # 合并 keywords（最多 3 个，缺失时从合并后的标题回填）
+                merged_keywords: List[str] = []
+                for lane_res in (en_res, zh_res):
+                    if not lane_res.success:
+                        continue
+                    for kw in lane_res.keywords:
+                        k = _clean_plain(kw, 12)
+                        if k and k not in merged_keywords:
+                            merged_keywords.append(k)
+                        if len(merged_keywords) >= 3:
+                            break
+                    if len(merged_keywords) >= 3:
+                        break
+                if not merged_keywords:
+                    for item in (result.radar + result.picks)[:3]:
+                        short = _clean_plain(item.get("title"), 10).rstrip("…")
+                        if short:
+                            merged_keywords.append(short)
+                result.keywords = merged_keywords
+
+                # 重建 core_trends / rss_insights（与单路回填后的格式保持一致）
+                summary_parts: List[str] = []
+                if result.radar:
+                    summary_parts.append(
+                        f"重大发布 {len(result.radar)} 条：" + "；".join(x["title"] for x in result.radar)
+                    )
+                if result.picks:
+                    summary_parts.append(
+                        f"好玩/能用 {len(result.picks)} 条：" + "；".join(x["title"] for x in result.picks[:3])
+                    )
+                result.core_trends = "。".join(summary_parts) if summary_parts else "今日无高价值更新"
+                insight_lines: List[str] = []
+                for idx, item in enumerate(result.picks, 1):
+                    desc = " ".join(
+                        p for p in [item.get("what_is_it", ""), item.get("how_to_play", "")] if p
+                    )
+                    insight_lines.append(f"{idx}. {item['title']}：{desc}")
+                result.rss_insights = "\n".join(insight_lines)
+                result.raw_response = "\n\n".join(
+                    r.raw_response for r in (en_res, zh_res) if r.success and r.raw_response
+                )
+
+                print(
+                    f"[AI] 双路合并完成: radar={len(result.radar)} picks={len(result.picks)} "
+                    f"more={len(result.more)} (EN picks={len(en_picks)}, ZH picks={len(zh_picks)})"
+                )
+            else:
+                result = self._run_single_ai_call(user_prompt)
+
+            # 单路路径的 RSS 回填 / 清空（双路分选已在上面完成回填与合并）
+            if not dual_lane:
+                # 如果配置未启用 RSS 分析，强制清空 AI 返回的 RSS 洞察及双层结构
+                if not self.include_rss:
+                    result.rss_insights = ""
+                    result.radar = []
+                    result.picks = []
+                    result.more = []
+                    result.keywords = []
+                elif result.success and prepared.rss_catalog:
+                    self._hydrate_structured_items(result, prepared.rss_catalog)
+                elif result.success and not prepared.rss_catalog:
+                    result.radar = []
+                    result.picks = []
+                    result.more = []
 
             # 如果配置未启用联网搜索分析，强制清空 AI 返回的联网搜索研判
             if not self.include_web_search:
@@ -644,8 +755,10 @@ class AIAnalyzer:
         self,
         result: AIAnalysisResult,
         rss_catalog: Dict[str, Dict[str, str]],
+        tier_limits: Optional[Dict[str, int]] = None,
     ) -> None:
         """用真实 rss_catalog 强覆盖 AI 返回的 item_id 对应元数据，杜绝 URL 幻觉与跨区重复。"""
+        limits = tier_limits or {}
         used_urls: set[str] = set()
         dropped_ids: List[str] = []
         dropped_source_cap: List[str] = []
@@ -716,9 +829,9 @@ class AIAnalyzer:
                 out.append(hydrated)
             return out
 
-        result.radar = _hydrate_list(result.radar, "radar", 2)
-        result.picks = _hydrate_list(result.picks, "picks", 6)
-        result.more = _hydrate_list(result.more, "more", 6)
+        result.radar = _hydrate_list(result.radar, "radar", limits.get("radar", 2))
+        result.picks = _hydrate_list(result.picks, "picks", limits.get("picks", 6))
+        result.more = _hydrate_list(result.more, "more", limits.get("more", 6))
 
         if dropped_ids:
             print(f"[AI] 防幻觉校验：丢弃不存在的 item_id -> {dropped_ids}")
@@ -752,6 +865,80 @@ class AIAnalyzer:
             desc = " ".join(p for p in [item.get("what_is_it", ""), item.get("how_to_play", "")] if p)
             lines.append(f"{idx}. {item['title']}：{desc}")
         result.rss_insights = "\n".join(lines)
+
+    def _format_rss_lane(self, catalog: Dict[str, Dict[str, str]]) -> str:
+        """把 rss_catalog 的一个子集重建为候选 markdown 行（格式与 _prepare_news_content 一致）。"""
+        lines: List[str] = []
+        for item_id, meta in (catalog or {}).items():
+            if not isinstance(meta, dict):
+                continue
+            source = (meta.get("source") or "").strip()
+            title = (meta.get("raw_title") or "").strip()
+            if not title:
+                continue
+            line = f"- [{item_id}] [{source}] {title}" if source else f"- [{item_id}] {title}"
+            published = (meta.get("published") or "").strip()
+            if published:
+                line += f" | {published}"
+            lines.append(line)
+            summary = (meta.get("summary") or "").strip()
+            if summary:
+                lines.append(f"  摘要：{summary}")
+        return "\n".join(lines)
+
+    def _build_lane_prompt(self, base_user_prompt: str, rss_content: str, lane_count: int) -> str:
+        """在已填充其他占位符的提示词里，替换 {rss_count} 与 {rss_content} 为单路内容。"""
+        prompt = (base_user_prompt or "").replace("{rss_count}", str(lane_count))
+        prompt = prompt.replace("{rss_content}", rss_content or "")
+        return prompt
+
+    def _run_single_ai_call(self, user_prompt: str) -> AIAnalysisResult:
+        """执行一次 AI 调用 + 解析，并在 JSON 解析失败时重试修复一次。"""
+        response = self._call_ai(user_prompt)
+        result = self._parse_response(response)
+
+        # JSON 解析失败时的重试兜底（仅重试一次）
+        if result.error and "JSON 解析错误" in result.error:
+            print(f"[AI] JSON 解析失败，尝试让 AI 修复...")
+            retry_result = self._retry_fix_json(response, result.error)
+            if retry_result and retry_result.success and not retry_result.error:
+                print("[AI] JSON 修复成功")
+                retry_result.raw_response = response
+                return retry_result
+            print("[AI] JSON 修复失败，标记分析异常（拒绝推送损坏 JSON）")
+            result.success = False
+            if retry_result and retry_result.error:
+                result.error = retry_result.error
+
+        return result
+
+    def _interleave_items(
+        self,
+        first: List[Dict[str, Any]],
+        second: List[Dict[str, Any]],
+        limit: int,
+        used_urls: set[str],
+    ) -> List[Dict[str, Any]]:
+        """按 first[0], second[0], first[1], second[1]... 交错合并，跳过重复 URL，凑够 limit 为止。"""
+        merged: List[Dict[str, Any]] = []
+        lane_first = first or []
+        lane_second = second or []
+        max_len = max(len(lane_first), len(lane_second))
+        for idx in range(max_len):
+            if len(merged) >= limit:
+                break
+            for lane in (lane_first, lane_second):
+                if len(merged) >= limit:
+                    break
+                if idx >= len(lane):
+                    continue
+                item = lane[idx]
+                url = (item.get("url") or "").strip()
+                if not url or url in used_urls:
+                    continue
+                used_urls.add(url)
+                merged.append(item)
+        return merged
 
     def _call_ai(self, user_prompt: str) -> str:
         """调用 AI API（使用 LiteLLM）"""
