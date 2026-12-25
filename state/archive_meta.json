@@ -48,5 +48,15 @@
       "Mac原生客户端"
     ],
     "weekday": "周四"
+  },
+  "2026-12-25": {
+    "count": 4,
+    "has_radar": false,
+    "keywords": [
+      "AI自动化",
+      "代码审查",
+      "安全扫描"
+    ],
+    "weekday": "周五"
   }
 }
