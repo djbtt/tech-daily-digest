@@ -60,12 +60,12 @@
     "weekday": "周五"
   },
   "2026-12-26": {
-    "count": 4,
-    "has_radar": false,
+    "count": 7,
+    "has_radar": true,
     "keywords": [
-      "文本编辑器",
-      "逆向API",
-      "AI控制面板"
+      "自托管有声书",
+      "安卓PC游戏",
+      "AI安全沙箱"
     ],
     "weekday": "周六"
   }
