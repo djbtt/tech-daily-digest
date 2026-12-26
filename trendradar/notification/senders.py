@@ -1283,7 +1283,7 @@ def _esc(text: str) -> str:
 
 _WEEKDAYS_ZH = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 _WECHAT_BLOCKED_DOMAINS = {"twitter.com", "x.com", "t.co"}
-_CN_READ_DOMAINS = {"appinn.com", "sspai.com", "v2ex.com", "hellogithub.com", "ruanyifeng.com"}
+_CN_READ_DOMAINS = {"appinn.com", "iplaysoft.com", "sspai.com", "v2ex.com", "hellogithub.com", "ruanyifeng.com"}
 
 
 def _source_meta(source: str) -> tuple[str, str, str]:
@@ -1303,6 +1303,14 @@ def _source_meta(source: str) -> tuple[str, str, str]:
         return "HN", "#B86B2F", "#D99259"
     if "小众软件" in s or "appinn" in s:
         return "小众软件", "#9E4F3D", "#DC9180"
+    if "异次元" in s or "iplaysoft" in s:
+        return "异次元", "#3B6E8C", "#80B4D2"
+    if "alternativeto" in s:
+        return "AlternativeTo", "#2E6F5E", "#73B8A6"
+    if "it's foss" in s or "itsfoss" in s:
+        return "It's FOSS", "#5A6B2F", "#A6B975"
+    if "ghacks" in s:
+        return "gHacks", "#6C5642", "#B59C84"
     if "少数派" in s or "sspai" in s:
         return "少数派", "#A93F28", "#E2856E"
     if "v2ex" in s:
@@ -2345,23 +2353,30 @@ def _load_json_dict(path) -> dict:
 
 
 def _save_seen_urls(urls: list[str], date_slug: str, retention_days: int = 45) -> None:
-    """追加记录本次已推送 URL 并清理超过 retention_days 的旧记录。"""
+    """追加记录本次已推送 URL（统一规范化去锚点与尾斜杠）并清理超过 retention_days 的旧记录。"""
     from datetime import datetime, timedelta
     from pathlib import Path
+    from trendradar.utils.url import canonicalize_dedup_url
 
     path = Path("state/seen_urls.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     seen = _load_json_dict(path)
     cutoff = (datetime.strptime(date_slug, "%Y-%m-%d") - timedelta(days=retention_days)).strftime("%Y-%m-%d")
-    pruned = {
-        str(k).strip(): str(v).strip()
-        for k, v in seen.items()
-        if k and isinstance(v, str) and v >= cutoff
-    }
+    pruned: dict[str, str] = {}
+    for k, v in seen.items():
+        if not k or not isinstance(v, str):
+            continue
+        date_val = v.strip()
+        if date_val < cutoff:
+            continue
+        canon = canonicalize_dedup_url(str(k))
+        if canon and (canon not in pruned or date_val > pruned[canon]):
+            pruned[canon] = date_val
     for u in urls:
         u_clean = _safe_url(u)
-        if u_clean:
-            pruned[u_clean] = date_slug
+        canon = canonicalize_dedup_url(u_clean) if u_clean else ""
+        if canon:
+            pruned[canon] = date_slug
     path.write_text(json.dumps(pruned, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
 
 

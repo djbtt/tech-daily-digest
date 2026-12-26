@@ -153,9 +153,9 @@ items:
         verdict: "企微自建应用免费高额；Server酱免费 5 条/日（消息留 1 天）"
         url: "https://work.weixin.qq.com"
     lazy_pick:
-      name: "Bark"
-      reason: "iPhone 直接无脑 Bark；坚持走个人微信且想高频免费提醒，就花半小时搭企业微信自建应用。"
-      url: "https://github.com/Finb/Bark"
+      name: "ntfy"
+      reason: "Android/Windows/Web 跨平台开源首选 ntfy（自建无限制，用公共站记得起随机长主题名）；坚持走个人微信且想高频提醒就搭企业微信自建应用，iPhone 用户另可选 Bark。"
+      url: "https://github.com/binwiederhier/ntfy"
     tags: ["低门槛", "10 分钟", "开源免费"]
     verified_note: "核实于 2026-12：PushPlus 未实名无法调用；用 ntfy 公共站时主题名要起随机长串，防被他人订阅。"
     keywords: ["推送", "Server酱", "Bark", "PushPlus", "ntfy", "微信"]
@@ -593,9 +593,9 @@ items:
         verdict: "Windows 纯开源无广告自动化截图录屏上传神器"
         url: "https://github.com/ShareX/ShareX"
     lazy_pick:
-      name: "Raycast"
-      reason: "双平台或 Mac 党首选 Raycast 免费版；Windows 开源控选 PowerToys + ShareX（贴图长截图党可另试 PixPin）。"
-      url: "https://www.raycast.com"
+      name: "PowerToys"
+      reason: "Windows 开源控无脑上 PowerToys + ShareX（启动器也可配 Flow Launcher）；想在多端统一启动器体验再试已登陆微软商店的 Raycast 免费版。"
+      url: "https://github.com/microsoft/PowerToys"
     tags: ["小白", "5 分钟", "装机必备"]
     verified_note: "核实于 2026-12：Raycast 已登陆 Windows 不再是 Mac 独占；PixPin 部分高级功能已转入约 $30/年 Pro 订阅。"
     keywords: ["启动器", "截图", "Raycast", "PowerToys", "ShareX", "Flow"]

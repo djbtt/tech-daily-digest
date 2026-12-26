@@ -45,6 +45,13 @@ GPU集群
 抗议
 封杀
 威胁
+黑苹果
+Apple Watch
+App Store 销售
+菜单栏小工具
+Mac 菜单栏
+macOS 菜单栏
 /capex|billion-dollar|billion dollar|invests \$|raises \$|funding round|valuation|Series [ABC]|stock price|earnings report|layoffs?|boycotts?|protests?|threatens? science|lawsuit/
+/^\s*\[(?:ios|macos|mac|ipados|iphone)\]|\b(?:hackintosh|testflight|swiftui|xcode|visionos|watchos|tvos|apple\s+metal)\b|iOS\s*原生|macOS\s*原生|macOS\s*独占|iOS\s*独占/
 
 [WORD_GROUPS]

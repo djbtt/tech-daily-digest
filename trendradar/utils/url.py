@@ -27,7 +27,7 @@ COMMON_TRACKING_PARAMS: Set[str] = {
     # UTM 追踪参数
     "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
     # 常见追踪参数
-    "ref", "referrer", "source", "channel",
+    "ref", "ref_src", "referrer", "source", "channel", "from", "spm", "fbclid", "gclid",
     # 时间戳和随机参数
     "_t", "timestamp", "_", "random",
     # 分享相关
@@ -68,9 +68,18 @@ def normalize_url(url: str, platform_id: str = "") -> str:
         # 解析 URL
         parsed = urlparse(url)
 
-        # 如果没有查询参数，直接返回
+        # 如果没有查询参数，仍需移除 fragment（如 V2EX #replyN）
         if not parsed.query:
-            return url
+            if not parsed.fragment:
+                return url
+            return urlunparse((
+                parsed.scheme,
+                parsed.netloc,
+                parsed.path,
+                parsed.params,
+                "",
+                "",
+            ))
 
         # 解析查询参数
         params = parse_qs(parsed.query, keep_blank_values=True)
@@ -126,3 +135,28 @@ def normalize_url(url: str, platform_id: str = "") -> str:
     except Exception:
         # 解析失败时返回原始 URL
         return url
+
+
+def canonicalize_dedup_url(url: str, platform_id: str = "") -> str:
+    """生成用于历史/跨轮去重的规范化 URL（去 fragment、追踪参数、规范化大小写与尾斜杠）。"""
+    u = (url or "").strip()
+    if not u:
+        return ""
+    u = normalize_url(u, platform_id=platform_id)
+    try:
+        parsed = urlparse(u)
+        if not parsed.scheme or not parsed.netloc:
+            return u
+        path = parsed.path or ""
+        if len(path) > 1 and path.endswith("/"):
+            path = path.rstrip("/")
+        return urlunparse((
+            parsed.scheme.lower(),
+            parsed.netloc.lower(),
+            path,
+            parsed.params,
+            parsed.query,
+            "",
+        ))
+    except Exception:
+        return u

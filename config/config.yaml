@@ -154,9 +154,24 @@ rss:
       url: "https://www.appinn.com/feed/"
       max_age_days: 3
 
-    - id: "sspai"
-      name: "少数派"
-      url: "https://sspai.com/feed"
+    - id: "iplaysoft"
+      name: "异次元软件世界"
+      url: "https://www.iplaysoft.com/feed"
+      max_age_days: 5
+
+    - id: "alternativeto"
+      name: "AlternativeTo News"
+      url: "https://alternativeto.net/news/feed/"
+      max_age_days: 3
+
+    - id: "itsfoss"
+      name: "It's FOSS"
+      url: "https://itsfoss.com/rss/"
+      max_age_days: 3
+
+    - id: "ghacks"
+      name: "gHacks"
+      url: "https://www.ghacks.net/feed/"
       max_age_days: 3
 
     - id: "v2ex-create"
@@ -177,7 +192,7 @@ rss:
     - id: "hellogithub"
       name: "HelloGitHub"
       url: "https://hellogithub.com/rss"
-      max_age_days: 7
+      max_age_days: 35
 
     - id: "selfhst"
       name: "selfh.st"

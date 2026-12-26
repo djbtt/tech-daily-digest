@@ -15,27 +15,36 @@ from urllib.parse import urlparse
 
 from trendradar.ai.client import AIClient
 from trendradar.ai.prompt_loader import load_prompt_template
+from trendradar.utils.url import canonicalize_dedup_url
 
 SEEN_URLS_PATH = Path("state/seen_urls.json")
 RSS_SUMMARY_MAX_CHARS = 300
 MAX_RSS_CANDIDATES_PER_FEED = 12
-FEED_CANDIDATE_CAPS = {"v2ex-create": 4}
+FEED_CANDIDATE_CAPS = {"v2ex-create": 4, "hellogithub": 2}
 DEPRIORITIZED_FEEDS = {"v2ex-create"}
 MAX_OUTPUT_PER_SOURCE = {"radar": 1, "picks": 1, "more": 2}
 
 # 双路分选（中文池 / 英文池）：中文来源集合 + 单路输出上限（合并后为 2/6/6）
-CHINESE_FEEDS = {"appinn", "sspai", "v2ex-create", "ruanyifeng", "hellogithub"}
+CHINESE_FEEDS = {"appinn", "iplaysoft", "v2ex-create", "ruanyifeng", "hellogithub"}
 DUAL_LANE_LIMITS = {"radar": 1, "picks": 3, "more": 3}
 
 
 def load_seen_urls(path: Path = SEEN_URLS_PATH) -> Dict[str, str]:
-    """读取已推送过的 URL 映射 {url: YYYY-MM-DD}，缺失或损坏时安全返回空字典。"""
+    """读取已推送过的 URL 映射 {normalized_url: YYYY-MM-DD}，缺失或损坏时安全返回空字典。"""
     try:
         if not path.exists():
             return {}
         raw = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(raw, dict):
-            return {str(k).strip(): str(v).strip() for k, v in raw.items() if k}
+            normalized: Dict[str, str] = {}
+            for k, v in raw.items():
+                if not k:
+                    continue
+                canon = canonicalize_dedup_url(str(k))
+                date_val = str(v).strip()
+                if canon and (canon not in normalized or date_val > normalized[canon]):
+                    normalized[canon] = date_val
+            return normalized
     except Exception as e:
         print(f"[AI] 读取去重记录失败（忽略继续）: {e}")
     return {}
@@ -601,9 +610,10 @@ class AIAnalyzer:
                             continue
                         if not (url.startswith("http://") or url.startswith("https://")):
                             continue
-                        if url in seen_urls_run:
+                        canon_url = canonicalize_dedup_url(url)
+                        if canon_url in seen_urls_run:
                             continue
-                        if url in seen_urls_hist:
+                        if canon_url in seen_urls_hist:
                             rss_skipped_seen += 1
                             continue
                         source = (t.get("source_name") or t.get("feed_name") or "RSS").strip()
@@ -613,7 +623,7 @@ class AIAnalyzer:
                         if feed_cap > 0 and rss_feed_counts.get(source_key, 0) >= feed_cap:
                             rss_skipped_cap += 1
                             continue
-                        seen_urls_run.add(url)
+                        seen_urls_run.add(canon_url)
                         rss_feed_counts[source_key] = rss_feed_counts.get(source_key, 0) + 1
 
                         time_display = (t.get("time_display") or "").strip()
@@ -762,6 +772,7 @@ class AIAnalyzer:
         used_urls: set[str] = set()
         dropped_ids: List[str] = []
         dropped_source_cap: List[str] = []
+        overflow_picks: List[Dict[str, Any]] = []
 
         def _hydrate_list(raw_list: List[Dict[str, Any]], tier: str, limit: int) -> List[Dict[str, Any]]:
             out: List[Dict[str, Any]] = []
@@ -779,16 +790,19 @@ class AIAnalyzer:
                         dropped_ids.append(item_id)
                     continue
                 url = meta["url"]
-                if not (url.startswith("http://") or url.startswith("https://")) or url in used_urls:
+                canon_url = canonicalize_dedup_url(url)
+                if not (url.startswith("http://") or url.startswith("https://")) or canon_url in used_urls:
                     continue
                 source_key = (meta.get("feed_id") or meta.get("source") or "").strip().lower()
                 if max_per_source > 0 and source_key and source_counts.get(source_key, 0) >= max_per_source:
                     dropped_source_cap.append(f"{tier}:{item_id}({source_key})")
+                    if tier == "picks":
+                        overflow_picks.append(entry)
                     continue
                 title = _clean_plain(entry.get("title"), 48) or _clean_plain(meta["raw_title"], 64)
                 if not title:
                     continue
-                used_urls.add(url)
+                used_urls.add(canon_url)
 
                 raw_tags = entry.get("tags")
                 tags: List[str] = []
@@ -829,9 +843,57 @@ class AIAnalyzer:
                 out.append(hydrated)
             return out
 
+        more_limit = limits.get("more", 6)
         result.radar = _hydrate_list(result.radar, "radar", limits.get("radar", 2))
         result.picks = _hydrate_list(result.picks, "picks", limits.get("picks", 6))
-        result.more = _hydrate_list(result.more, "more", limits.get("more", 6))
+        result.more = _hydrate_list(result.more, "more", more_limit)
+
+        # 超额同源 picks 不直接蒸发：若 more 未满且符合同源上限，自动降级补进 more
+        if overflow_picks and len(result.more) < more_limit:
+            more_max_per_src = MAX_OUTPUT_PER_SOURCE.get("more", 0)
+            more_src_counts: Dict[str, int] = {}
+            for m_item in result.more:
+                sk = (m_item.get("feed_id") or m_item.get("source") or "").strip().lower()
+                if sk:
+                    more_src_counts[sk] = more_src_counts.get(sk, 0) + 1
+            demoted_ids: List[str] = []
+            for entry in overflow_picks:
+                if len(result.more) >= more_limit:
+                    break
+                item_id = str(entry.get("item_id") or "").strip()
+                meta = rss_catalog.get(item_id)
+                if not meta:
+                    continue
+                url = meta["url"]
+                canon_url = canonicalize_dedup_url(url)
+                if not (url.startswith("http://") or url.startswith("https://")) or canon_url in used_urls:
+                    continue
+                source_key = (meta.get("feed_id") or meta.get("source") or "").strip().lower()
+                if more_max_per_src > 0 and source_key and more_src_counts.get(source_key, 0) >= more_max_per_src:
+                    continue
+                one_liner = _clean_plain(entry.get("what_is_it") or entry.get("one_liner") or entry.get("how_to_play"), 72)
+                title = _clean_plain(entry.get("title"), 48) or _clean_plain(meta["raw_title"], 64)
+                if not title or not one_liner:
+                    continue
+                used_urls.add(canon_url)
+                if source_key:
+                    more_src_counts[source_key] = more_src_counts.get(source_key, 0) + 1
+                result.more.append({
+                    "item_id": item_id,
+                    "title": title,
+                    "raw_title": meta["raw_title"],
+                    "url": url,
+                    "source": meta["source"],
+                    "feed_id": meta["feed_id"],
+                    "published": meta["published"],
+                    "domain": _extract_domain(url),
+                    "repo": _extract_github_repo(url),
+                    "tags": [],
+                    "one_liner": one_liner,
+                })
+                demoted_ids.append(item_id)
+            if demoted_ids:
+                print(f"[AI] 超额降级：同源 picks 补入顺手看看 -> {demoted_ids}")
 
         if dropped_ids:
             print(f"[AI] 防幻觉校验：丢弃不存在的 item_id -> {dropped_ids}")
@@ -933,7 +995,7 @@ class AIAnalyzer:
                 if idx >= len(lane):
                     continue
                 item = lane[idx]
-                url = (item.get("url") or "").strip()
+                url = canonicalize_dedup_url(item.get("url") or "")
                 if not url or url in used_urls:
                     continue
                 used_urls.add(url)
