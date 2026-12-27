@@ -68,5 +68,15 @@
       "AI安全沙箱"
     ],
     "weekday": "周六"
+  },
+  "2026-12-27": {
+    "count": 6,
+    "has_radar": false,
+    "keywords": [
+      "有声书自托管",
+      "智能家居改造",
+      "Python沙箱"
+    ],
+    "weekday": "周日"
   }
 }
