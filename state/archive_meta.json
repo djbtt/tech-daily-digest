@@ -98,5 +98,15 @@
       "AV1 解码提速"
     ],
     "weekday": "周二"
+  },
+  "2026-12-30": {
+    "count": 6,
+    "has_radar": true,
+    "keywords": [
+      "Win11绕过限制",
+      "开源微信替代",
+      "极小TTS模型"
+    ],
+    "weekday": "周三"
   }
 }
