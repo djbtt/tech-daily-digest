@@ -118,5 +118,15 @@
       "抗量子加密"
     ],
     "weekday": "周四"
+  },
+  "2027-01-01": {
+    "count": 6,
+    "has_radar": false,
+    "keywords": [
+      "图片检索CLI",
+      "自托管Git",
+      "显卡解锁工具"
+    ],
+    "weekday": "周五"
   }
 }
